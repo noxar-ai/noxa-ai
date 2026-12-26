@@ -344,6 +344,7 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)`,
   `CREATE TABLE IF NOT EXISTS rl (id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id TEXT, ts INTEGER)`,
   `CREATE TABLE IF NOT EXISTS errors (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, msg TEXT, ts INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS link_requests (chat_id TEXT PRIMARY KEY, email TEXT, status TEXT DEFAULT 'pending', created_at INTEGER, updated_at INTEGER)`,
   `CREATE INDEX IF NOT EXISTS idx_rl ON rl(chat_id, ts)`,
   `ALTER TABLE messages ADD COLUMN answered INTEGER DEFAULT 1`,
   `CREATE TABLE IF NOT EXISTS assets (name TEXT PRIMARY KEY, mime TEXT, b64 TEXT)`,
@@ -1867,9 +1868,19 @@ async function handleUpdate(env, upd) {
   }
 
   if (/^(اربط ايميلي|اربط إيميلي|ربط الايميل|ربط الإيميل|connect email)$/i.test(text.trim())) {
-    const origin = new URL(env.__ORIGIN__ || "https://noxa-ai.mohamed484669.workers.dev").origin;
-    const link = oauthStartUrl(env, "https://noxa-ai.mohamed484669.workers.dev", String(chat.id));
-    await tgSend(env, chat.id, `تمام. اللينك ده بيوديك لجوجل تختار إيميلك وتوافق بنفسك — أنا عمري ما هطلب باسوردك.\n\n${link}\n\nهقرا وألخص وأبعت بإذنك بس، وأي وقت تقدر تكتب «شيل ايميلي» وأمسح الوصول فورًا.`);
+    await tgSend(env, chat.id, "تمام 🙌 ابعتلي إيميل الجيميل بتاعك (الإيميل بس) وأنا أفعّلهولك، وبعدها هبعتلك لينك الموافقة تفتحه وتوافق بنفسك — عمري ما هطلب باسوردك.");
+    return;
+  }
+  const mailMatch = text.trim().match(/[\w.+-]+@[\w-]+\.[\w.-]+/);
+  if (mailMatch) {
+    const em = mailMatch[0].toLowerCase();
+    try {
+      await dbRun(env, `INSERT INTO link_requests (chat_id, email, status, created_at, updated_at) VALUES (?,?,'pending',?,?)
+        ON CONFLICT(chat_id) DO UPDATE SET email=excluded.email, status='pending', updated_at=excluded.updated_at`, String(chat.id), em, now(), now());
+    } catch (e) {}
+    const cnt = (await dbOne(env, `SELECT count(*) c FROM link_requests WHERE status='added'`))?.c || 0;
+    if (cnt >= 100) { await tgSend(env, chat.id, "وصلنا للحد الأقصى (١٠٠ حساب) في وضع التجربة، مش هقدر أضيف إيميل جديد دلوقتي."); return; }
+    await tgSend(env, chat.id, "استلمت ✅ هفعّل إيميلك في دقايق وأبعتلك لينك الموافقة هنا.");
     return;
   }
   if (/^(شيل ايميلي|شيل إيميلي|الغي الايميل|اقفل الايميل|disconnect email)$/i.test(text.trim())) {
