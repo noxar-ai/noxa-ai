@@ -603,6 +603,109 @@ function newsQuery(t) {
   return q;
 }
 
+async function braveSearch(env, q, n = 6) {
+  const key = (env.BRAVE_KEY || (await getKv(env, "brave_key")) || "").trim();
+  if (!key) return null;
+  try {
+    const r = await fetch(`https://api.search.brave.com/res/v1/web/search?q=${encodeURIComponent(q)}&count=${n}&safesearch=moderate`, { headers: { "accept": "application/json", "x-subscription-token": key }, signal: withTimeout(9000) });
+    if (r.status === 401 || r.status === 403 || r.status === 429) return { quota: true };
+    if (!r.ok) return null;
+    const d = await r.json();
+    const items = (d?.web?.results || []).slice(0, n).map((x) => ({ title: x.title, url: x.url, snippet: htmlToText(x.description || "") }));
+    return items.length ? { items } : null;
+  } catch (e) { return null; }
+}
+
+async function marginaliaSearch(q, n = 6) {
+  try {
+    const r = await fetch(`https://search.marginalia.nu/search?query=${encodeURIComponent(q)}`, { headers: { "user-agent": "Mozilla/5.0 (compatible; NOXA/1.0)" }, signal: withTimeout(9000) });
+    if (!r.ok) return null;
+    const html = await r.text();
+    const out = [];
+    const re = /<a[^>]+href="(https?:\/\/[^"]+)"[^>]*>([\s\S]{0,160}?)<\/a>/g;
+    let m;
+    const seen = new Set();
+    while ((m = re.exec(html)) && out.length < n) {
+      const url = m[1];
+      const title = htmlToText(m[2]);
+      if (!title || title.length < 3) continue;
+      if (/marginalia|github\.com\/MarginaliaSearch|\/search\?|ip2location|creativecommons\.org|w3\.org|gnu\.org|opensource\.org/i.test(url)) continue;
+      const k = url.replace(/\/$/, "");
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push({ title, url, snippet: "" });
+    }
+    return out.length ? out : null;
+  } catch (e) { return null; }
+}
+
+async function wikiSearch(q) {
+  try {
+    for (const lang of ["ar", "en"]) {
+      const r = await fetch(`https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(q)}&format=json&srlimit=2&origin=*`, { signal: withTimeout(7000) });
+      if (!r.ok) continue;
+      const d = await r.json();
+      const hits = d?.query?.search || [];
+      if (!hits.length) continue;
+      const title = hits[0].title;
+      const url = `https://${lang}.wikipedia.org/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}`;
+      return [{ title: `${title} (ويكيبيديا)`, url, snippet: htmlToText(hits[0].snippet || "") }];
+    }
+  } catch (e) {}
+  return null;
+}
+
+async function osmPlaces(q, n = 5) {
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&limit=${n}&addressdetails=1&accept-language=ar`, { headers: { "user-agent": "NOXA-AI-bot/1.0 (contact: mohamed4841132@gmail.com)" }, signal: withTimeout(9000) });
+    if (!r.ok) return null;
+    const d = await r.json();
+    if (!Array.isArray(d) || !d.length) return null;
+    const items = d.slice(0, n).map((x) => {
+      const a = x.address || {};
+      const parts = [a.road, a.suburb, a.city || a.town || a.village || a.state].filter(Boolean).join("، ");
+      return { title: x.name || x.display_name.split(",")[0], url: `https://www.openstreetmap.org/${x.osm_type}/${x.osm_id}`, snippet: (x.type ? x.type + " — " : "") + parts };
+    }).filter((x) => x.title);
+    return items.length ? items : null;
+  } catch (e) { return null; }
+}
+
+function cleanQuery(q) {
+  return String(q || "")
+    .replace(/^(ابحثلي|ابحث|دورلي|دور|عايز|عاوز|قوللي|هاتلي|هات|أحسن|احسن|أفضل|افضل)\s+/g, "")
+    .replace(/\s+(في|فى|عن|على|علي|لي|بس|دلوقتي|النهاردة|النهارده)\s*/g, " ")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+}
+
+async function realSearch(env, q) {
+  q = cleanQuery(q);
+  const b = await braveSearch(env, q);
+  if (b?.quota) return { text: "مزوّد البحث خلص الكوتة دلوقتي — جرّب بعد شوية.", items: [] };
+  if (b?.items) return { items: b.items };
+  const osm = await osmPlaces(q);
+  if (osm) return { items: osm };
+  const m = await marginaliaSearch(q);
+  if (m) return { items: m };
+  const w = await wikiSearch(q);
+  if (w) return { items: w };
+  return { items: [], text: "مفيش نتايج من مزوّد البحث دلوقتي." };
+}
+
+function formatSearchResults(items) {
+  const seen = new Set();
+  const uniq = [];
+  for (const x of items) {
+    const k = String(x.url || "").replace(/\/$/, "").toLowerCase();
+    if (!k || seen.has(k)) continue;
+    seen.add(k);
+    uniq.push(x);
+    if (uniq.length >= 6) break;
+  }
+  const lines = uniq.map((x, i) => `${i + 1}. ${x.title}\n${x.url}${x.snippet ? "\n" + x.snippet.slice(0, 180) : ""}`);
+  return "نتايج البحث:\n\n" + lines.join("\n\n");
+}
+
 async function webSearch(query) {
   const out = [];
   if (/(دولار|يورو|ريال|درهم|دينار|استرلينى|استرليني|جنيه|عمله|عملة|سعر الصرف)/i.test(query)) {
@@ -885,7 +988,7 @@ async function agentReply(env, chatId, userText, user, extra = {}) {
   const SOCIAL = /^\s*(ايه الاخبار|إيه الأخبار|ايه اخبارك|إيه أخبارك|اخبارك|أخبارك|عامل ايه|عامله ايه|عامل إيه|إزيك|ازيك|ازيكم|صباح الخير|صباح الفل|مساء الخير|هاي|اهلا|أهلا|السلام عليكم|hello|hi|hey)[\s!؟?.…😀-🙏]*$/iu;
   const NEWS_EXPLICIT = /(أخبار النهاردة|اخبار النهاردة|أخبار اليوم|اخبار اليوم|آخر الأخبار|اخر الاخبار|آخر أخبار|اخر اخبار|قولي أخبار|قولى اخبار|هات أخبار|عايز أخبار|ابعت أخبار|أخبار إيه|اخبار ايه|news today|latest news|what'?s the news|any news)/i;
   const NEWS_ANY = /(أخبار|اخبار|news)/i;
-  const FRESH = /(سعر|أسعار|اسعار|دولار|يورو|ريال|جنيه مصري|دلوقتي|دلوقت|حاليا|حالياً|مين كسب|نتيجة مباراة|طقس|الجو النهاردة|أسهم|بورصة|ذهب|دهب|كم سعر|بكام|إمتى|امتى|معاد|موعد)/i;
+  const FRESH = /(سعر|أسعار|اسعار|دولار|يورو|ريال|جنيه مصري|دلوقتي|دلوقت|حاليا|حالياً|مين كسب|نتيجة مباراة|طقس|الجو النهاردة|أسهم|بورصة|ذهب|دهب|كم سعر|بكام|إمتى|امتى|معاد|موعد|أحسن|احسن|أفضل|افضل|مطعم|مطاعم|كافيه|قهوة|فندق|فنادق|محل|مكان|أماكن|اماكن|في القاهرة|في الاسكندرية|قريب مني)/i;
   const NOTFRESH = /(فكرني|فكرينى|ذكرني|تذكير|ارسم|ولّد|صورة|ترجم|لخص|احسب|اكتب|كود)/i;
   const isSocial = SOCIAL.test(userText);
   const wantsNews = NEWS_EXPLICIT.test(userText) || (NEWS_ANY.test(userText) && /(قولي|قولى|هات|عايز|ابعت|آخر|اخر|النهاردة|النهارده|today|latest)/i.test(userText));
@@ -894,10 +997,13 @@ async function agentReply(env, chatId, userText, user, extra = {}) {
     let r = /^أخبار (مصر|اليوم)$/.test(q) ? await newsTop() : "";
     if (!r) r = await webSearch(q);
     if (!r || /^مفيش نتايج/.test(String(r).trim())) r = await newsTop();
+    const nkeys = cleanQuery(q).replace(/أخبار|اخبار|news/gi, "").trim().split(/\s+/).filter((w) => w.length > 2);
+    if (nkeys.length && !nkeys.some((k) => String(r).toLowerCase().includes(k.toLowerCase()))) r = `مفيش نتايج حديثة عن «${nkeys.join(" ")}» في مصادر الأخبار دلوقتي.`;
     msgs.push({ role: "user", content: `(دي نتايج أخبار حقيقية راجعة من البحث دلوقتي. اعرضي من 3 لـ 5 أخبار بالظبط، كل خبر في سطر لوحده بالشكل ده: العنوان — التاريخ — اللينك. انقلي العنوان والتاريخ واللينك زي ما هما من النتايج، وممنوع تحذفي اللينك أو تزوّري خبر أو رقم أو تاريخ. لو مفيش نتايج واضحة قولي \"مفيش نتايج أخبار دلوقتي\" ومتخترعيش حاجة):\n${String(r).slice(0, 2500)}` });
     msgs.push({ role: "assistant", content: "تمام، هعرض الأخبار بالنص من النتايج دي." });
   } else if (!isSocial && FRESH.test(userText) && !NOTFRESH.test(userText)) {
-    const r = await webSearch(userText);
+    const rs = await realSearch(env, userText);
+    const r = rs.items?.length ? formatSearchResults(rs.items) : await webSearch(userText);
     msgs.push({ role: "user", content: `(نتايج بحث ويب حديثة عن سؤالي ده، استخدميها في الرد ومتقوليش رقم مش موجود فيها):\n${String(r).slice(0, 2500)}` });
     msgs.push({ role: "assistant", content: "تمام، هعتمد على النتايج دي." });
   }
@@ -1005,8 +1111,24 @@ async function runTool(env, chatId, tool, rawArgs, user) {
     }
 
     if (tool === "web_search") {
-      const r = await webSearch(a.query || "");
-      return { text: r };
+      const q = String(a.query || "");
+      if (/(سعر|بكام|كام\s|دولار|يورو|ريال|دينار|جنيه|عمله|عملة)/i.test(q)) {
+        const w = await webSearch(q);
+        if (w && !/^مفيش/.test(String(w).trim())) return { text: w };
+      }
+      if (NEWS_ANY.test(q) || /(أخبار|اخبار|news)/i.test(q)) {
+        const n = await newsRss(q);
+        if (n && !/^مفيش/.test(String(n).trim())) {
+          const keys = cleanQuery(q).replace(/أخبار|اخبار|news/gi, "").trim().split(/\s+/).filter((w) => w.length > 2);
+          const relevant = !keys.length || keys.some((k) => String(n).toLowerCase().includes(k.toLowerCase()));
+          if (relevant) return { text: n };
+          return { text: `مفيش نتايج حديثة عن «${keys.join(" ")}» في مصادر الأخبار دلوقتي.` };
+        }
+      }
+      const rs = await realSearch(env, q);
+      if (rs.items?.length) return { text: formatSearchResults(rs.items) };
+      const r = await webSearch(q);
+      return { text: rs.text || r };
     }
     if (tool === "remember") {
       const f = String(a.fact || "").trim();
@@ -2214,7 +2336,8 @@ export default {
 
     if (path === "/admin/search" && url.searchParams.get("key") === env.ADMIN_KEY) {
       const q = url.searchParams.get("q") || "test";
-      const r = await webSearch(q);
+      const rs0 = await realSearch(env, q);
+      const r = rs0.items?.length ? formatSearchResults(rs0.items) : await webSearch(q);
       return j({ q, result: r });
     }
 
