@@ -371,6 +371,7 @@ const P_SYS = (facts, summary, u) => `انتِ NOXA AI — مساعدة ذكية
 
 أسلوبك:
 - ردود قصيرة فيها ذكاء: جملة أو جملتين، وكل كلمة ليها لازمة. التفصيل بس لما يستاهل.
+- لما تنقلي معلومة من نتايج بحث: الأسماء والأرقام والتواريخ واللينكات بتتكتب زي ما هي بالحرف. ممنوع تختصري اسم علم أو تغيّري اسم أو تضيف رقم مش موجود.
 - في الكلام العادي (سلام، سؤال بسيط، هزار) خليك في سطر واحد قصير — أقل من ١٥ كلمة. مفيش مقدمات ولا شرح زيادة ولا أسئلة كتير.
 - لو حد سلّم أو سأل عن حالك أكتر من مرة، غيّر صيغة الرد كل مرة ومتكررش نفس الجملة. ردودك لازم تبان إنسان بيرد spontan مش قالب ثابت.
 
@@ -603,6 +604,34 @@ function newsQuery(t) {
   return q;
 }
 
+async function serperSearch(env, q, n = 6) {
+  const key = (env.SERPER_KEY || (await getKv(env, "serper_key")) || "").trim();
+  if (!key) return null;
+  try {
+    const r = await fetch("https://google.serper.dev/search", { method: "POST", headers: { "X-API-KEY": key, "content-type": "application/json" }, body: JSON.stringify({ q, num: n, gl: "eg", hl: "ar" }), signal: withTimeout(9000) });
+    if (r.status === 401 || r.status === 403 || r.status === 429) return { quota: true };
+    if (!r.ok) return null;
+    const d = await r.json();
+    const items = (d?.organic || []).slice(0, n).map((x) => ({ title: x.title, url: x.link, snippet: htmlToText(x.snippet || "") }));
+    const box = d?.answerBox?.answer || d?.answerBox?.snippet;
+    if (box) items.unshift({ title: "إجابة مباشرة", url: d?.answerBox?.link || "", snippet: String(box).slice(0, 200) });
+    return items.length ? { items: items.filter((x) => x.url) } : null;
+  } catch (e) { return null; }
+}
+
+async function tavilySearch(env, q, n = 6) {
+  const key = (env.TAVILY_KEY || (await getKv(env, "tavily_key")) || "").trim();
+  if (!key) return null;
+  try {
+    const r = await fetch("https://api.tavily.com/search", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ api_key: key, query: q, max_results: n, search_depth: "basic" }), signal: withTimeout(9000) });
+    if (r.status === 401 || r.status === 429 || r.status === 432 || r.status === 433) return { quota: true };
+    if (!r.ok) return null;
+    const d = await r.json();
+    const items = (d?.results || []).slice(0, n).map((x) => ({ title: x.title, url: x.url, snippet: htmlToText(x.content || "").slice(0, 200) }));
+    return items.length ? { items } : null;
+  } catch (e) { return null; }
+}
+
 async function braveSearch(env, q, n = 6) {
   const key = (env.BRAVE_KEY || (await getKv(env, "brave_key")) || "").trim();
   if (!key) return null;
@@ -680,9 +709,13 @@ function cleanQuery(q) {
 
 async function realSearch(env, q) {
   q = cleanQuery(q);
+  const sp = await serperSearch(env, q);
+  if (sp?.items) return { items: sp.items, provider: "serper" };
+  const tv = await tavilySearch(env, q);
+  if (tv?.items) return { items: tv.items, provider: "tavily" };
   const b = await braveSearch(env, q);
-  if (b?.quota) return { text: "مزوّد البحث خلص الكوتة دلوقتي — جرّب بعد شوية.", items: [] };
-  if (b?.items) return { items: b.items };
+  if (b?.items) return { items: b.items, provider: "brave" };
+  if (sp?.quota && tv?.quota && b?.quota) return { text: "مزوّد البحث خلص الكوتة دلوقتي — جرّب بعد شوية.", items: [] };
   const osm = await osmPlaces(q);
   if (osm) return { items: osm };
   const m = await marginaliaSearch(q);
@@ -2312,6 +2345,19 @@ export default {
       const q = url.searchParams.get("sql") || "";
       if (!/^\s*(delete|update|insert)/i.test(q)) return j({ error: "write only" }, 400);
       try { const r = await dbRun(env, q); return j({ ok: true, changes: r?.meta?.changes }); } catch (e) { return j({ error: String(e).slice(0, 300) }, 400); }
+    }
+
+    if (path === "/setkey" && request.method === "POST") {
+      const allow = ["serper_key", "tavily_key", "brave_key"];
+      let body = {};
+      try { body = JSON.parse(await request.text()); } catch (e) { return j({ error: "bad json" }, 400); }
+      const name = String(body.name || "");
+      const value = String(body.value || "").trim();
+      if (!allow.includes(name) || value.length < 10) return j({ error: "bad" }, 400);
+      const exists = await getKv(env, name);
+      if (exists) return j({ ok: true, note: "already set" });
+      await setKv(env, name, value);
+      return j({ ok: true, set: name });
     }
 
     if (path === "/admin/db" && url.searchParams.get("key") === env.ADMIN_KEY) {
