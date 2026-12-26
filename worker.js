@@ -1486,12 +1486,13 @@ async function handleUpdate(env, upd) {
     }
   }
 
-  if (isGroup && /(نوكسا|noxa)/i.test(text) && /(اسكت|بطل كلام|screenshot off|قفل|كفاية)/i.test(text)) {
+  const isOwnerUser = String(from.id || chat.id) === OWNER_ID || String(chat.id) === OWNER_ID;
+  if (isGroup && isOwnerUser && /(نوكسا|noxa)/i.test(text) && /(اسكت|بطل كلام|قفل|كفاية)/i.test(text)) {
     await dbRun(env, `UPDATE users SET group_mode=0 WHERE chat_id=?`, String(chat.id));
     await tgSend(env, chat.id, "تمام، هسكت هنا. لو عايزني تاني اكتب «نوكسا اتكلم».", {});
     return;
   }
-  if (isGroup && /(نوكسا|noxa)/i.test(text) && /(اتكلم|كلمني|شغل|فتح|يلا)/i.test(text)) {
+  if (isGroup && isOwnerUser && /(نوكسا|noxa)/i.test(text) && /(اتكلم|كلمني|شغل|فتح|يلا)/i.test(text)) {
     await dbRun(env, `UPDATE users SET group_mode=1 WHERE chat_id=?`, String(chat.id));
     await tgSend(env, chat.id, "رجعلي الصوت 🔊 اتكلموني في أي وقت.", {});
     return;
@@ -1500,6 +1501,43 @@ async function handleUpdate(env, upd) {
     const g = await dbOne(env, `SELECT group_mode FROM users WHERE chat_id=?`, String(chat.id));
     if (g && g.group_mode === 0) return;
   }
+  if (isOwnerUser && /^(نسخة|نسخه|backup)$/i.test(text.trim())) {
+    try {
+      const dump = { at: new Date().toISOString(), bot: "NOXA AI" };
+      for (const t of ["users", "points", "points_log", "referrals", "perks", "escalations"]) {
+        try { dump[t] = (await db(env, `SELECT * FROM ${t}`)).results || []; } catch (e) { dump[t] = []; }
+      }
+      const fd = new FormData();
+      fd.append("chat_id", String(chat.id));
+      fd.append("caption", "نسخة البيانات " + cairoDay());
+      fd.append("document", new Blob([JSON.stringify(dump, null, 1)], { type: "application/json" }), `noxa-backup-${cairoDay()}.json`);
+      const r = await fetch(`https://api.telegram.org/bot${env.BOT_TOKEN}/sendDocument`, { method: "POST", body: fd });
+      const jr = await r.json().catch(() => ({}));
+      if (!jr.ok) await tgSend(env, chat.id, "مقدرتش أبعت النسخة، جرّب تاني.");
+    } catch (e) { await tgSend(env, chat.id, "حصلت مشكلة في النسخة."); }
+    return;
+  }
+
+  if (isOwnerUser && /^(احصائيات|stats)$/i.test(text.trim())) {
+    const one = async (q, ...a) => { try { return (await dbOne(env, q, ...a)) || {}; } catch (e) { return {}; } };
+    const users = (await one(`SELECT count(*) c FROM users`)).c || 0;
+    const today = cairoDay();
+    const msgsToday = (await one(`SELECT count(*) c FROM messages WHERE role='user' AND ts>=?`, new Date(new Date().toDateString()).getTime())).c || 0;
+    const pts = (await one(`SELECT COALESCE(SUM(balance),0) s FROM points`)).s || 0;
+    const errs = (await one(`SELECT count(*) c FROM errors WHERE ts>?`, now() - 86400000)).c || 0;
+    const esc = (await one(`SELECT count(*) c FROM escalations WHERE status='new'`)).c || 0;
+    const crons = (await one(`SELECT count(*) c FROM users WHERE last_seen>?`, now() - 86400000)).c || 0;
+    await tgSend(env, chat.id, `احصائيات البوت\nمستخدمين: ${arNum(users)}\nنشطين ٢٤ ساعة: ${arNum(crons)}\nرسايل النهاردة: ${arNum(msgsToday)}\nإجمالي النقاط: ${arNum(pts)}\nأخطاء ٢٤ ساعة: ${arNum(errs)}\nتصعيدات مفتوحة: ${arNum(esc)}`);
+    return;
+  }
+  if (isOwnerUser && /^(اخطاء|أخطاء|errors)$/i.test(text.trim())) {
+    const rows = (await db(env, `SELECT kind, msg, ts FROM errors ORDER BY id DESC LIMIT 5`)).results || [];
+    if (!rows.length) { await tgSend(env, chat.id, "مفيش أخطاء مسجلة."); return; }
+    const lines = rows.map((r) => `• ${new Date(r.ts).toLocaleString("ar-EG", { timeZone: "Africa/Cairo", hour12: false })} — ${r.kind}: ${String(r.msg).slice(0, 80)}`);
+    await tgSend(env, chat.id, `آخر ${arNum(rows.length)} أخطاء\n${lines.join("\n")}`);
+    return;
+  }
+
   if (/^(المتجر|متجر النقاط|store)$/i.test(text.trim())) { await tgSend(env, chat.id, await storeText(env, chat.id)); return; }
   const buyMatch = text.trim().match(/^(?:اشتري|اشتريات|buy)\s+(.+)$/i);
   if (buyMatch) { await tgSend(env, chat.id, await buyPerk(env, chat.id, buyMatch[1])); return; }
@@ -1569,7 +1607,7 @@ async function handleUpdate(env, upd) {
       if (!["on", "off"].includes(arg)) { await tgSend(env, chat.id, `الإيميل دلوقتي: ${user.email_on ? "شغال" : "مقفول"}.\nاستخدم /email on أو /email off`); return; }
       const has = await dbOne(env, `SELECT provider FROM oauth WHERE provider='google'`);
       if (arg === "on" && !has) { await tgSend(env, chat.id, "الإيميل لسه مش متوصل بحسابك. لازم نخلص صلاحية جوجل الأول — هبلغ المطوّر."); return; }
-      await dbRun(env, `UPDATE users SET email_on=? WHERE chat_id=?`, arg === "on" ? 1 : 0, chat.id);
+      await dbRun(env, `UPDATE users SET email_on=? WHERE chat_id=?`, arg === "on" ? 1 : 0, String(chat.id));
       await tgSend(env, chat.id, arg === "on" ? "تمام، هنبهك على الإيميلات الجديدة ✅" : "قفلت تنبيهات الإيميل.");
       return;
     }
@@ -1577,7 +1615,7 @@ async function handleUpdate(env, upd) {
       if (!isOwner(env, chat.id)) { await tgSend(env, chat.id, "الإيميل متاح لصاحب البوت بس."); return; }
       const h = parseInt(text.split(/\s+/)[1], 10);
       if (!(h >= 0 && h <= 23)) { await tgSend(env, chat.id, "اكتب الساعة بالشكل ده: /digest 21"); return; }
-      await dbRun(env, `UPDATE users SET digest_hour=? WHERE chat_id=?`, h, chat.id);
+      await dbRun(env, `UPDATE users SET digest_hour=? WHERE chat_id=?`, h, String(chat.id));
       await tgSend(env, chat.id, `تمام، ملخص الإيميل اليومي هيجي الساعة ${h}:00 بتوقيت القاهرة.`);
       return;
     }
