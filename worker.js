@@ -707,6 +707,19 @@ function cleanQuery(q) {
     .trim();
 }
 
+async function escalateSearch(env, chatId, question) {
+  try {
+    const q = String(question || "").slice(0, 800);
+    if (!q) return null;
+    const dup = await dbOne(env, `SELECT id FROM escalations WHERE user_id=? AND text=? AND status IN ('new','claimed') ORDER BY id DESC LIMIT 1`, String(chatId), q);
+    if (dup?.id) return dup.id;
+    const ins = await dbRun(env, `INSERT INTO escalations (user_id, text, kind, created_at, status) VALUES (?,?,?,?, 'new')`, String(chatId), q, "search", now());
+    const id = ins?.meta?.last_row_id || null;
+    try { await setKv(env, "esc_pending_flag", String(now())); } catch (e) {}
+    return id;
+  } catch (e) { return null; }
+}
+
 async function realSearch(env, q) {
   q = cleanQuery(q);
   const sp = await serperSearch(env, q);
@@ -1036,7 +1049,12 @@ async function agentReply(env, chatId, userText, user, extra = {}) {
     msgs.push({ role: "assistant", content: "تمام، هعرض الأخبار بالنص من النتايج دي." });
   } else if (!isSocial && FRESH.test(userText) && !NOTFRESH.test(userText)) {
     const rs = await realSearch(env, userText);
-    const r = rs.items?.length ? formatSearchResults(rs.items) : await webSearch(userText);
+    let r = rs.items?.length ? formatSearchResults(rs.items) : await webSearch(userText);
+    if (!rs.items?.length && (!r || /^مفيش/.test(String(r).trim()))) {
+      const RED = /(طفل|أطفال|اطفال|قاصر|تحت 18|underage|child|loli|minor|اغتصاب|إكراه|اكراه|مسرب|مسروق|بدون موافقة)/i;
+      if (!RED.test(userText)) await escalateSearch(env, chatId, userText);
+      return { reply: "بدور على ده وأرجعلك بأول نتيجة ألاقيها 🔎", image: null, handled: true };
+    }
     msgs.push({ role: "user", content: `(نتايج بحث ويب حديثة عن سؤالي ده، استخدميها في الرد ومتقوليش رقم مش موجود فيها):\n${String(r).slice(0, 2500)}` });
     msgs.push({ role: "assistant", content: "تمام، هعتمد على النتايج دي." });
   }
@@ -1060,6 +1078,12 @@ async function agentReply(env, chatId, userText, user, extra = {}) {
       msgs.push({ role: "assistant", content: text });
       msgs.push({ role: "user", content: `نتيجة الأداة (${call.tool}):\n${String(result?.text || "").slice(0, 3000)}\nلو خلاص كفاية ردّي على المستخدم بالكلام العادي.` });
       continue;
+    }
+    const noRes = /(مفيش نتايج|مفيش نتيجة|مش لاقي|مش لاقية|مقدرتش ألاقي|مقدرتش الاقي|معرفش|مش عارف|مش عارفة|مش متأكد|مش متأكدة)/i;
+    const RED2 = /(طفل|أطفال|اطفال|قاصر|تحت 18|underage|child|loli|minor|اغتصاب|إكراه|اكراه|مسرب|مسروق|بدون موافقة)/i;
+    if (noRes.test(String(text || "")) && !RED2.test(userText) && String(text).length < 400) {
+      await escalateSearch(env, chatId, userText);
+      return { reply: "بدور على ده وأرجعلك بأول نتيجة ألاقيها 🔎", image: null, trace, handled: true };
     }
     return { reply: text, image: sendAsPhoto ? image : null, trace };
   }
@@ -1161,7 +1185,9 @@ async function runTool(env, chatId, tool, rawArgs, user) {
       const rs = await realSearch(env, q);
       if (rs.items?.length) return { text: formatSearchResults(rs.items) };
       const r = await webSearch(q);
-      return { text: rs.text || r };
+      if (r && !/^مفيش/.test(String(r).trim())) return { text: r };
+      await escalateSearch(env, chatId, q);
+      return { text: "بدور على ده وأرجعلك بأول نتيجة ألاقيها — مفيش حاجة أكيدة عندي دلوقتي، ومش هخترع.", handled: true };
     }
     if (tool === "remember") {
       const f = String(a.fact || "").trim();
