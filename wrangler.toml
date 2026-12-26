@@ -1,0 +1,21 @@
+name = "noxa-ai"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[observability]
+enabled = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "noxa-ai"
+database_id = "PUT_YOUR_D1_ID_HERE"
+
+[ai]
+binding = "AI"
+
+[vars]
+OWNER_ID = "PUT_YOUR_TELEGRAM_USER_ID"
+STICKERS_ON = "1"
+
+[triggers]
+crons = ["* * * * *"]
