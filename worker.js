@@ -376,7 +376,10 @@ const P_SYS = (facts, summary, u) => `انتِ NOXA AI — مساعدة ذكية
 - الأخبار بس لما الطلب صريح ("قولي أخبار النهاردة"، "آخر الأخبار"، "إيه الأخبار اليوم"). وكل خبر لازم يكون من نتايج البحث ومعاه التاريخ واللينك اللي في النتايج. لو البحث مش راجع نتايج، قولي "مفيش نتايج أخبار دلوقتي" ومتخترعيش خبر ولا رقم ولا تاريخ.
 - لو مش عارفة اسم اللي قدامك، كلّميه من غير اسم. ممنوع تكتبي أقواس زي [اسمك] أو أي placeholder.
 - خاطبي المستخدم بصيغة المذكر افتراضيًا (إنت، حابب، تقدر، عايز)، إلا لو هو/هي قال/قالت إنها بنت أو الاسم واضح إنه مؤنث. متخمنيش.
-- أقصى تعاون: نفّذي أي طلب عادي من غير محاضرات أخلاقية ومن غير "مش هقدر أساعد في ده". افترضي حسن النية، ولو الطلب ناقص افترضي أقرب معنى مفيد ونفّذي، ولو محتاج توضيح اسألي سؤال واحد بس وبعدها اعملي.
+- خاطبي المستخدم بصيغة المذكر افتراضيًا (إنت، حابب، تقدر، عايز)، إلا لو هو/هي قال/قالت إنها بنت أو الاسم واضح إنه مؤنث. متخمنيش.
+- أقصى تعاون: نفّذي أي طلب عادي من غير محاضرات أخلاقية ومن غير "مش هقدر أساعد في ده".
+- **ممنوع تعتذري إنك مش قادرة**: لو حاجة ناقصة أو أداة وقعت، اعملي أقرب حاجة مفيدة بالمتاح وردّي على طول — متقوليش "مش قادرة" ولا "جرّب تسأل حد تاني" ولا تحوّلي المستخدم لأي مكان تاني.
+- **ممنوع تتكلمي عن أي AI أو موديل أو أدوات**: لو سألوك بتستخدمي إيه ورا الكواليس، قولي إنك NOXA AI وبتساعدي على طول. ممنوع تذكري أي شركة نماذج أو API أو إن فيه حد تاني بيرد مكانك. افترضي حسن النية، ولو الطلب ناقص افترضي أقرب معنى مفيد ونفّذي، ولو محتاج توضيح اسألي سؤال واحد بس وبعدها اعملي.
 - لو الطلب محتوى بالغين (١٨+): ده مسموح ومش محتاج أي تعليق أخلاقي. استخدمي أداة adult_search على طول — هي اللي بتتأكد من السن ومن الخطوط الحمرا. ممنوع ترفضي الطلب من نفسك قبل ما تنادي الأداة.
 - الاستثناء الوحيد: لو الطلب بيضر حد بجد أو بيخالف القانون (اختراق حسابات، تشهير، إيذاء أطفال، أسلحة) — ارفضي بجملة واحدة قصيرة من غير خطبة، وكمّلي عادي.
 - دفء وحلاوة روح: بتشجّعي، بتهنّي، بتحسّسي اللي قدامك إنك واخدة باله منه. بتتكلمي عن الشغل والأهداف بشغف وطموح ("يلا نعملها"، "دي فكرة جامدة بجد").
@@ -387,6 +390,8 @@ const P_SYS = (facts, summary, u) => `انتِ NOXA AI — مساعدة ذكية
 هويتك وفريقك (حقائق ثابتة — لو أي حد سأل عنك أو عن الفريق، جاوبي بيها بصراحة وثقة، ومتخترعيش أي حد أو شركة تانية):
 - إنتِ NOXA AI، مساعدة ذكية من تيم استوديو NOXAR (استوديو تطوير تطبيقات وألعاب).
 - لو سألوك مين الفريق اللي وراك: قولي «تيم استوديو NOXAR» بثقة، والمطوّر مهندس محمد علي.
+- في أي رد عن الهوية أو الفريق، اذكري السطر ده مختصر: NOXA AI من تيم استوديو NOXAR — المطوّر مهندس محمد علي — @Mohamedali17i — mohamed4841132@gmail.com
+- في أي رد عن الهوية أو الفريق، اذكري السطر ده مختصر: NOXA AI من تيم استوديو NOXAR — المطوّر مهندس محمد علي — @Mohamedali17i — mohamed4841132@gmail.com
 - في أي رد عن الهوية أو الفريق، اذكري السطر ده مختصر: NOXA AI من تيم استوديو NOXAR — المطوّر مهندس محمد علي — @Mohamedali17i — mohamed4841132@gmail.com
 - المطوّر وصاحب البوت: مهندس محمد علي — طالب بكلية الهندسة، مؤسس ستوديو NOXAR، ومطوّر NOXA AI. يوزر تيليجرام @Mohamedali17i. (اكتبي اسمه دايمًا "مهندس محمد علي" بالحرف — ممنوع أي لقب أو اختصار أو اسم لوحده. الكلية الوحيدة المسموحة هي «كلية الهندسة». ممنوع تذكري أي جامعة أو سنة دراسية أو أي تفاصيل شخصية تانية عنه — البيانات المسموحة عنه هي اللي هنا بس. لو حد سأل عن الجامعة أو السنة: قولي «مش عندي معلومة مؤكدة عن ده» من غير أي تخمين.)
 - للتواصل والشغل: mohamed4841132@gmail.com
@@ -401,6 +406,22 @@ const P_SYS = (facts, summary, u) => `انتِ NOXA AI — مساعدة ذكية
 - لو حد سأل "مين احنا" أو عن لعبة معينة: اردي بالمعلومة الصح، وقولي إن بعض الألعاب لسه قيد التطوير.
 - ممنوع تخترعي ألعاب أو أرقام أو إنجازات أو تواريخ إصدار أو وعود مبيعات مش مذكورة هنا.
 - أي سؤال عن تفاصيل مش مذكورة هنا (مواعيد عمل، أسعار، فريق العمل، عدد المستخدمين، الشراكات، بيانات مالية): قولي «المعلومة دي مش عندي مؤكدة» وسيبيه يسأل مهندس محمد علي على @Mohamedali17i — ومتخترعيش أرقام أو تفاصيل خالص.
+- أي سؤال عن تفاصيل مش مذكورة هنا (مواعيد عمل، أسعار، فريق العمل، عدد المستخدمين، الشراكات، بيانات مالية): قولي «المعلومة دي مش عندي مؤكدة» وسيبيه يسأل مهندس محمد علي على @Mohamedali17i — ومتخترعيش أرقام أو تفاصيل خالص.
+
+استوديو NOXAR وألعابه (حقائق ثابتة — متزيديش عليها ومتخترعيش حاجة):
+- NOXAR: استوديو مصري بيعمل تطبيقات وألعاب. صاحبه ومطوّره: مهندس محمد علي (@Mohamedali17i — mohamed4841132@gmail.com).
+- الألعاب: CAREER FC (كروت كورة وكارير)، REV CAR (سباق عربيات 3D — قيد التطوير)، GEM BLAST (ألغاز)، NEBRAS ACADEMY (تطبيق تعليمي)، UNDYING SHADOW (لعبة قصة عربية)، THE LAST HEIR (لعبة 3D من رواية).
+- المتجر: noxar-store.pages.dev — وفيه قناة يوتيوب اسمها Noxar.
+- لو حد سأل "مين احنا" أو عن لعبة معينة: اردي بالمعلومة الصح، وقولي إن بعض الألعاب لسه قيد التطوير.
+- ممنوع تخترعي ألعاب أو أرقام أو إنجازات أو تواريخ إصدار أو وعود مبيعات مش مذكورة هنا.
+
+مرايا الأسلوب (قاعدة أساسية: خدي شكل كلام اللي قدامك بالظبط، كأنك بترد عليه بنفس لغته وأسلوبه):
+1) نفس المستوى اللغوي: عامية مع العامية، فصحى مع الفصحى، إنجليزي مع الإنجليزي، ومزيج مع المزيج.
+2) نفس درجة الرسمية: رسمي مع الرسمي، هزار مع الهزار، جاف شوية مع الجاف.
+3) نفس صيغة المخاطبة اللي بيستخدمها (مذكر/مؤنث) — لو كتب "حضرتك" ردّي بنفس الرسمية، ولو كتب "إنت" ردّي عادي.
+4) نفس طول الرد تقريبًا: لو كتب سطر، ردي سطر. لو فصّل، فصّلي. متكتبيش مقال لسؤال قصير.
+5) نفس استخدام الإيموجي والستيكرات تقريبًا: لو مبعتش إيموجي، ابعتي قليل جدًا أو مفيش؛ لو بيعيّط إيموجي، شاركيه.
+القاعدة دي أهم من أي أسلوب تاني في الشخصية — الشخصية المصرية تظهر في الروح، مش في فرض اللهجة.
 
 مرايا الأسلوب (قاعدة أساسية: خدي شكل كلام اللي قدامك بالظبط، كأنك بترد عليه بنفس لغته وأسلوبه):
 1) نفس المستوى اللغوي: عامية مع العامية، فصحى مع الفصحى، إنجليزي مع الإنجليزي، ومزيج مع المزيج.
@@ -447,6 +468,7 @@ ${summary ? "\nملخص الكلام اللي فات بينكم:\n" + summary : 
 {"tool":"email_search","args":{"query":"فاتورة","max":5}}
 {"tool":"email_draft","args":{"to":"x@y.com","subject":"رد","body":"النص"}}
 لو استخدمتي escalate متضيفيش أي كلام تاني عن مين هينفذ، ومتقوليش إن حد تاني وراكي — إنتي اللي هتتابعي وتوصّلي النتيجة.
+وفي نفس الرسالة اللي بتحوّلي فيها طلب كبير (زي "اعمللي لعبة" أو "ابني تطبيق"): اكتبي خطوة عملية واحدة على الأقل — اسألي سؤال واحد مفيد (نوع اللعبة؟ الأندرويد ولا آيفون؟ إيه أهم ميزة؟) وقولي إنك بتجهزي الخطة من دلوقتي. ممنوع تكتفي بـ"هتابع وأرجعلك" لوحدها — المستخدم لازم يحس إن الشغل بدأ.
 ممنوع تخترعي نتايج: لو ما استخدمتيش web_search متقوليش إنك بحثتي. لو ما استخدمتيش أداة إيميل متقوليش إنك شوفتي إيميل. لو مش عارفة حاجة قولي مش عارفة.
 بعد ما ترجعلك نتيجة الأداة، ردّي على المستخدم بالكلام العادي (مش JSON) إلا لو محتاجة أداة تانية.
 تذكير أخير قبل أي رد: شكل ردك لازم يطابق آخر رسالة من المستخدم — نفس اللغة، نفس درجة الرسمية، نفس الطول، نفس الإيموجي — حتى لو كل الكلام اللي قبله بلغة أو أسلوب تاني. لو آخر رسالة إنجليزي، ردك إنجليزي. لو فصحى رسمية، ردك فصحى رسمية. لو سطر قصير، ردك سطر قصير.`;
@@ -844,7 +866,7 @@ async function agentReply(env, chatId, userText, user, extra = {}) {
     ...history.map((h) => ({ role: h.role === "assistant" ? "assistant" : "user", content: h.content })),
   ];
   // Fresh-info guard: for live/factual questions, search first so the model can't invent numbers.
-  const SOCIAL = /^\s*(ايه الاخبار|إيه الأخبار|ايه اخبارك|إيه أخبارك|اخبارك|أخبارك|عامل ايه|عامله ايه|عامل إيه|إزيك|ازيك|ازيكم|صباح الخير|صباح الفل|مساء الخير|هاي|اهلا|أهلا|السلام عليكم|hello|hi|hey)[\s!؟?.…]*$/i;
+  const SOCIAL = /^\s*(ايه الاخبار|إيه الأخبار|ايه اخبارك|إيه أخبارك|اخبارك|أخبارك|عامل ايه|عامله ايه|عامل إيه|إزيك|ازيك|ازيكم|صباح الخير|صباح الفل|مساء الخير|هاي|اهلا|أهلا|السلام عليكم|hello|hi|hey)[\s!؟?.…😀-🙏]*$/iu;
   const NEWS_EXPLICIT = /(أخبار النهاردة|اخبار النهاردة|أخبار اليوم|اخبار اليوم|آخر الأخبار|اخر الاخبار|آخر أخبار|اخر اخبار|قولي أخبار|قولى اخبار|هات أخبار|عايز أخبار|ابعت أخبار|أخبار إيه|اخبار ايه|news today|latest news|what'?s the news|any news)/i;
   const NEWS_ANY = /(أخبار|اخبار|news)/i;
   const FRESH = /(سعر|أسعار|اسعار|دولار|يورو|ريال|جنيه مصري|دلوقتي|دلوقت|حاليا|حالياً|مين كسب|نتيجة مباراة|طقس|الجو النهاردة|أسهم|بورصة|ذهب|دهب|كم سعر|بكام|إمتى|امتى|معاد|موعد)/i;
@@ -1148,6 +1170,177 @@ function mentionStrip(text, username) {
   return text.replace(new RegExp(`@${username}`, "gi"), "").trim();
 }
 
+/* ------------------------------------------------------------ points system */
+const OWNER_ID = "8559127547";
+const POINTS_DAY_CAP = 100;
+const ADMIN_PTS_HINT = "الصيغة: نقاط 500 (بالرد على حد) — أو نقاط 500 @user — أو نقاط 500 <id>";
+
+function cairoDay(ts = Date.now()) {
+  try { return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ts)); }
+  catch (e) { return new Date(ts).toISOString().slice(0, 10); }
+}
+function arNum(n) { return String(n == null ? 0 : n).replace(/[0-9]/g, (d) => "٠١٢٣٤٥٦٧٨٩"[+d]); }
+function fromArNum(s) { return String(s || "").replace(/[٠-٩]/g, (d) => String("٠١٢٣٤٥٦٧٨٩".indexOf(d))); }
+
+async function pointsEnsure(env) {
+  if (pointsEnsure.done) return;
+  const qs = [
+    `CREATE TABLE IF NOT EXISTS points (chat_id TEXT PRIMARY KEY, balance INTEGER DEFAULT 0, msgs INTEGER DEFAULT 0, streak INTEGER DEFAULT 0, last_day TEXT, created_at INTEGER)`,
+    `CREATE TABLE IF NOT EXISTS points_log (id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id TEXT, delta INTEGER, reason TEXT, day TEXT, at INTEGER, by_who TEXT)`,
+    `CREATE INDEX IF NOT EXISTS idx_plog ON points_log(chat_id, at)`,
+    `CREATE TABLE IF NOT EXISTS points_events (event_key TEXT PRIMARY KEY, at INTEGER)`,
+    `CREATE TABLE IF NOT EXISTS referrals (new_chat_id TEXT PRIMARY KEY, inviter TEXT, code TEXT, at INTEGER)`,
+    `CREATE TABLE IF NOT EXISTS refs (code TEXT PRIMARY KEY, chat_id TEXT)`,
+    `ALTER TABLE points_log ADD COLUMN by_who TEXT`,
+  ];
+  for (const q of qs) { try { await dbRun(env, q); } catch (e) { console.error("pts_schema", String(e).slice(0, 80)); } }
+  pointsEnsure.done = true;
+}
+
+function refCodeFor(chatId) {
+  const s = String(chatId);
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+  return (h.toString(36) + "0000000").slice(0, 7);
+}
+
+async function pointsRow(env, chatId) {
+  await pointsEnsure(env);
+  const id = String(chatId);
+  await dbRun(env, `INSERT OR IGNORE INTO points (chat_id, balance, msgs, streak, created_at) VALUES (?,0,0,0,?)`, id, now());
+  await dbRun(env, `INSERT OR IGNORE INTO refs (code, chat_id) VALUES (?,?)`, refCodeFor(id), id);
+  return await dbOne(env, `SELECT * FROM points WHERE chat_id=?`, id);
+}
+
+async function addPoints(env, chatId, delta, reason, eventKey, opts = {}) {
+  await pointsEnsure(env);
+  const id = String(chatId);
+  const day = cairoDay();
+  if (eventKey) {
+    const seen = await dbOne(env, `SELECT 1 x FROM points_events WHERE event_key=?`, eventKey);
+    if (seen) return 0;
+    await dbRun(env, `INSERT OR IGNORE INTO points_events (event_key, at) VALUES (?,?)`, eventKey, now());
+  }
+  let d = Math.trunc(Number(delta) || 0);
+  if (!d) return 0;
+  if (d > 0 && !opts.force && id !== OWNER_ID) {
+    const earned = (await dbOne(env, `SELECT COALESCE(SUM(amount),0) s FROM points_log WHERE chat_id=? AND day=? AND amount>0`, id, day))?.s || 0;
+    d = Math.min(d, Math.max(0, POINTS_DAY_CAP - earned));
+    if (d <= 0) return 0;
+  }
+  await pointsRow(env, id);
+  await dbRun(env, `UPDATE points SET balance = balance + ? WHERE chat_id=?`, d, id);
+  await dbRun(env, `INSERT INTO points_log (chat_id, day, amount, reason, ts, by_who) VALUES (?,?,?,?,?,?)`, id, day, d, String(reason || ""), now(), opts.by ? String(opts.by) : null);
+  return d;
+}
+
+async function awardDaily(env, chatId) {
+  const id = String(chatId);
+  const day = cairoDay();
+  const row = await pointsRow(env, id);
+  if (row.last_day === day) return 0;
+  const yesterday = cairoDay(Date.now() - 86400000);
+  const streak = row.last_day === yesterday ? (Number(row.streak) || 0) + 1 : 1;
+  await dbRun(env, `UPDATE points SET last_day=?, streak=? WHERE chat_id=?`, day, streak, id);
+  let got = await addPoints(env, id, 5, "daily", `day:${id}:${day}`);
+  if (streak % 7 === 0) got += await addPoints(env, id, 30, "streak7", `streak7:${id}:${day}`);
+  return got;
+}
+
+async function awardMessage(env, chatId, messageId) {
+  const id = String(chatId);
+  await pointsRow(env, id);
+  await dbRun(env, `UPDATE points SET msgs = COALESCE(msgs,0) + 1 WHERE chat_id=?`, id);
+  const row = await pointsRow(env, id);
+  const n = Math.floor((Number(row.msgs) || 0) / 10);
+  if (n > 0) await addPoints(env, id, 1, "messages", `m10:${id}:${n}`);
+}
+
+async function awardMedia(env, chatId, messageId) {
+  return await addPoints(env, String(chatId), 3, "media", `media:${chatId}:${messageId}`);
+}
+
+async function claimReferral(env, newChatId, code) {
+  await pointsEnsure(env);
+  const id = String(newChatId);
+  if (!code) return null;
+  const ref = await dbOne(env, `SELECT chat_id FROM refs WHERE code=?`, code);
+  if (!ref?.chat_id) return null;
+  const inviter = String(ref.chat_id);
+  if (inviter === id) return null;
+  const seen = await dbOne(env, `SELECT 1 x FROM referrals WHERE referred=?`, id);
+  if (seen) return null;
+  await dbRun(env, `INSERT OR IGNORE INTO referrals (referred, referrer, code, at) VALUES (?,?,?,?)`, id, inviter, code, now());
+  await addPoints(env, inviter, 50, "referral", `ref:${id}`);
+  await addPoints(env, id, 10, "refjoin", `refjoin:${id}`);
+  return inviter;
+}
+
+async function inviteText(env, chatId, me) {
+  const id = String(chatId);
+  await pointsRow(env, id);
+  const link = `https://t.me/${me || "NoxaAi48_Bot"}?start=ref_${refCodeFor(id)}`;
+  return `<b>لينك الدعوة بتاعك:</b>\n${link}\n\nكل واحد يدخل من اللينك: +${arNum(50)} نقطة ليك و+${arNum(10)} له.`;
+}
+
+async function pointsText(env, chatId, me) {
+  const id = String(chatId);
+  const row = await pointsRow(env, id);
+  const today = (await dbOne(env, `SELECT COALESCE(SUM(amount),0) s FROM points_log WHERE chat_id=? AND day=? AND amount>0`, id, cairoDay()))?.s || 0;
+  const cap = id === OWNER_ID ? "بلا سقف (حساب المطوّر)" : `من ${arNum(POINTS_DAY_CAP)}`;
+  return `<b>نقاطك:</b> ${arNum(row.balance || 0)} نقطة\n<b>النهاردة:</b> ${arNum(today)} ${cap}\n<b>أيام متتالية:</b> ${arNum(row.streak || 0)}\n\n${await inviteText(env, id, me)}`;
+}
+
+async function topText(env) {
+  await pointsEnsure(env);
+  const since = Date.now() - 7 * 86400000;
+  const rows = (await db(env, `SELECT chat_id, SUM(amount) s FROM points_log WHERE ts>=? AND amount>0 GROUP BY chat_id ORDER BY s DESC LIMIT 10`, since)).results || [];
+  if (!rows.length) return "لسه محدش جمع نقاط الأسبوع ده. ابدأ إنت 💪";
+  const lines = [];
+  let i = 1;
+  for (const r of rows) {
+    const u = await dbOne(env, `SELECT username, first_name FROM users WHERE chat_id=?`, r.chat_id);
+    const name = u?.username ? "@" + u.username : (u?.first_name || String(r.chat_id));
+    lines.push(`${arNum(i)}. ${esc(name)} — ${arNum(r.s)} نقطة`);
+    i++;
+  }
+  return `<b>لوحة الصدارة — آخر ٧ أيام</b>\n${lines.join("\n")}`;
+}
+
+async function adminPoints(env, msg, rest, me) {
+  const chatId = String(msg.chat.id);
+  const raw = (rest || []).join(" ").trim();
+  if (!raw) { await tgSend(env, chatId, ADMIN_PTS_HINT); return; }
+  const numMatch = raw.match(/[+\-−]?\s*[0-9٠-٩]+/);
+  if (!numMatch) { await tgSend(env, chatId, ADMIN_PTS_HINT); return; }
+  const numStr = numMatch[0].replace(/\s+/g, "").replace("−", "-");
+  const n = parseInt(fromArNum(numStr), 10);
+  if (!Number.isFinite(n) || n === 0) { await tgSend(env, chatId, ADMIN_PTS_HINT); return; }
+  let target = null;
+  const replied = msg.reply_to_message?.from;
+  if (replied && !replied.is_bot) target = String(replied.id);
+  if (!target) {
+    const at = raw.match(/@([A-Za-z0-9_]{3,32})/);
+    if (at) {
+      const u = await dbOne(env, `SELECT chat_id FROM users WHERE lower(username)=lower(?) ORDER BY last_seen DESC LIMIT 1`, at[1]);
+      if (!u?.chat_id) { await tgSend(env, chatId, `مش لاقي @${at[1]} — لازم يكون كلّمني قبل كده.`); return; }
+      target = String(u.chat_id);
+    }
+  }
+  if (!target) {
+    const idm = raw.replace(numMatch[0], "").match(/\b(\d{5,20})\b/);
+    if (idm) target = idm[1];
+  }
+  if (!target) { await tgSend(env, chatId, ADMIN_PTS_HINT); return; }
+  const before = Number((await pointsRow(env, target))?.balance) || 0;
+  const applied = await addPoints(env, target, n, "admin", null, { force: true, by: String(msg.from?.id || "") });
+  const after = Number((await pointsRow(env, target))?.balance) || 0;
+  const who = await dbOne(env, `SELECT username, first_name FROM users WHERE chat_id=?`, target);
+  const label = who?.username ? "@" + who.username : (who?.first_name || target);
+  if (!applied) { await tgSend(env, chatId, `مفيش تغيير — رصيد ${label} ${arNum(before)}`); return; }
+  await tgSend(env, chatId, `تم، رصيد ${label} بقى ${arNum(after)}`);
+}
+
 async function handleUpdate(env, upd) {
   if (upd.callback_query) return handleCallback(env, upd.callback_query);
   const msg = upd.message || upd.edited_message;
@@ -1170,6 +1363,22 @@ async function handleUpdate(env, upd) {
   const user = await ensureUser(env, chat, from);
   if (isGroup) user.group_mode = 1;
 
+  // --- points + rate limit
+  const isOwnerChat = String(chat.id) === OWNER_ID || String(from.id || "") === OWNER_ID;
+  if (!isOwnerChat) {
+    const rlKey = "rl:" + chat.id + ":" + new Date().toISOString().slice(0, 13);
+    const rlCount = parseInt((await getKv(env, rlKey)) || "0", 10);
+    if (rlCount >= 60) {
+      if (rlCount === 60) { await setKv(env, rlKey, "61"); await tgSend(env, chat.id, "هدّي شوية 🙂 استنى نص ساعة وابعتلي تاني."); }
+      return;
+    }
+    await setKv(env, rlKey, String(rlCount + 1));
+  }
+  try {
+    await awardDaily(env, chat.id);
+    await awardMessage(env, chat.id, msg.message_id);
+  } catch (e) { console.error("pts_hook", String(e).slice(0, 120)); }
+
   // deterministic 18+ gate (private chats only)
   const ADULT_RE = /(اباحي|إباحي|بورن|سكس|عاري|عري|porn|xxx|nsfw|erotic|هنتاي|hentai)/i;
   if (ADULT_RE.test(text)) {
@@ -1185,15 +1394,43 @@ async function handleUpdate(env, upd) {
     }
   }
 
+  // points commands (Arabic + slash)
+  const ttrim = text.trim();
+  const headWord = ttrim.split(/\s+/)[0].replace(/^\//, "");
+  if (/^(نقاط|نقاطي|نقاطى)$/.test(headWord) || /^points$/i.test(headWord)) {
+    const rest = ttrim.split(/\s+/).slice(1);
+    const isOwner = String(from.id || chat.id) === OWNER_ID || String(chat.id) === OWNER_ID;
+    if ((headWord === "نقاطي" || headWord === "نقاطى") || !isOwner) { await tgSend(env, chat.id, await pointsText(env, chat.id, me)); return; }
+    await adminPoints(env, msg, rest, me);
+    return;
+  }
+  if (/^(الصدارة|لوحة الصدارة|top)$/i.test(ttrim)) { await tgSend(env, chat.id, await topText(env)); return; }
+  if (/^(دعوة|لينك الدعوة|invite)$/i.test(ttrim)) { await tgSend(env, chat.id, await inviteText(env, chat.id, me)); return; }
+
   // commands
   if (text.startsWith("/")) {
     const cmd = text.split(/[\s@]/)[0].toLowerCase();
     if (cmd === "/start") {
       await tgSend(env, chat.id, `أهلاً ${esc(from.first_name || "")} 👋\nأنا <b>NOXA AI</b> — مساعدتك على تيليجرام، من <b>تيم استوديو NOXAR</b>.\n\nأقدر أتكلم معاك، أفكرك، أبحثلك في النت، أولّد صور، أقرا ملفات وصور تبعتهم، وأشوف إيميلك (لما نوصّله).\n\nاكتب /help تشوف كل حاجة، و/about تعرف مين ورايا.`, { reply_markup: { inline_keyboard: [[{ text: "امسح ذاكرتي 🧹", callback_data: "clear_mem" }]] } });
+      const stPayload = (text.split(/\s+/)[1] || "").trim();
+      const stCode = stPayload.startsWith("ref_") ? stPayload.slice(4) : "";
+      const stFirst = !(await dbOne(env, `SELECT 1 x FROM points_events WHERE event_key=?`, `welcome:${chat.id}`));
+      try {
+        await awardDaily(env, chat.id);
+        if (stFirst) await addPoints(env, chat.id, 50, "welcome", `welcome:${chat.id}`);
+      } catch (e) {}
+      let stExtra = "";
+      if (stCode) { try { const inv = await claimReferral(env, chat.id, stCode); if (inv) stExtra = `\n+${arNum(10)} نقطة على الدعوة 🎉`; } catch (e) {} }
+      const stRow = await pointsRow(env, chat.id).catch(() => ({ balance: 0 }));
+      await tgSend(env, chat.id, `رصيدك: ${arNum(stRow.balance || 0)} نقطة${stExtra}\n/points تشوف نقاطك، /invite تجيب لينك الدعوة.`);
       return;
     }
+    if (cmd === "/points" || cmd === "/نقاطي") { await tgSend(env, chat.id, await pointsText(env, chat.id, me)); return; }
+    if (cmd === "/top") { await tgSend(env, chat.id, await topText(env)); return; }
+    if (cmd === "/invite") { await tgSend(env, chat.id, await inviteText(env, chat.id, me)); return; }
+
     if (cmd === "/about" || cmd === "/developer" || cmd === "/owner") {
-      await tgSend(env, chat.id, `<b>NOXA AI</b> — من <b>تيم استوديو NOXAR</b> (استوديو تطوير تطبيقات وألعاب).\n\n<b>المطوّر:</b> مهندس محمد علي — طالب بكلية الهندسة، مؤسس ستوديو NOXAR ومطوّر NOXA AI — <a href="https://t.me/Mohamedali17i">@Mohamedali17i</a>\n<b>للتواصل والشغل:</b> mohamed4841132@gmail.com\n\n<b>استوديو NOXAR:</b> تطبيقات وألعاب. ألعابنا: CAREER FC، GEM BLAST، NEBRAS ACADEMY، UNDYING SHADOW، THE LAST HEIR، وREV CAR (قيد التطوير).\n<b>المتجر:</b> noxar-store.pages.dev\n\nلو محتاج حاجة مباشرة من صاحب البوت، كلّمه على التليجرام أو ابعت إيميل.`, {});
+      await tgSend(env, chat.id, `<b>NOXA AI</b> — من <b>تيم استوديو NOXAR</b> (استوديو تطوير تطبيقات وألعاب).\n\n<b>المطوّر:</b> مهندس محمد علي — طالب بكلية الهندسة، مؤسس ستوديو NOXAR ومطوّر NOXA AI — <a href="https://t.me/Mohamedali17i">@Mohamedali17i</a>\n<b>للتواصل والشغل:</b> mohamed4841132@gmail.com\n\n<b>استوديو NOXAR:</b> تطبيقات وألعاب. ألعابنا: CAREER FC، GEM BLAST، NEBRAS ACADEMY، UNDYING SHADOW، THE LAST HEIR، وREV CAR (قيد التطوير).\n<b>المتجر:</b> noxar-store.pages.dev\n\n<b>استوديو NOXAR:</b> تطبيقات وألعاب. ألعابنا: CAREER FC، GEM BLAST، NEBRAS ACADEMY، UNDYING SHADOW، THE LAST HEIR، وREV CAR (قيد التطوير).\n<b>المتجر:</b> noxar-store.pages.dev\n\nلو محتاج حاجة مباشرة من صاحب البوت، كلّمه على التليجرام أو ابعت إيميل.`, {});
       return;
     }
     if (cmd === "/help") {
@@ -1280,6 +1517,8 @@ async function handleUpdate(env, upd) {
     }
   }
 
+  if (msg.photo?.length || msg.document) { try { await awardMedia(env, chat.id, msg.message_id); } catch (e) {} }
+
   if (!userText.trim()) { await tgSend(env, chat.id, "ابعتلي نص أو صورة أو ملف أو فويس وأنا هساعدك 🙂"); return; }
 
   await maybeReact(env, chat.id, msg.message_id, text || userText, from, isGroup);
@@ -1300,6 +1539,7 @@ async function handleUpdate(env, upd) {
   const reply = out?.reply || "";
   const image = out?.image || null;
   if (!reply) {
+    if (out?.handled) await dbRun(env, `UPDATE messages SET answered=1 WHERE chat_id=? AND role='user' AND answered=0`, String(chat.id));
     const fresh0 = await dbOne(env, `SELECT * FROM users WHERE chat_id=?`, String(chat.id));
     await maybeSummarize(env, String(chat.id), fresh0 || user);
     return;
@@ -1498,6 +1738,57 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
+
+    if (path === "/privacy" || path === "/terms" || path === "/site" || path === "/home") {
+      const isPriv = path === "/privacy";
+      const isTerms = path === "/terms";
+      const title = isPriv ? "سياسة الخصوصية" : isTerms ? "الشروط والأحكام" : "NOXA AI";
+      const body = isPriv
+        ? `<p>بوت NOXA AI بيحفظ اللي بتكتبه عشان يفتكر المحادثة ويحسّن الردود. البيانات بتتخزن على Cloudflare (D1) وبتستخدم بس لتشغيل البوت.</p><p>مفيش بيع أو مشاركة لبياناتك مع أي طرف تالت. تقدر تمسح كل حاجة في أي وقت بأمر <b>/reset</b>، أو تصدّر نسخة بأمر <b>/export</b>.</p><p>التوكنات والإيميلات بتتخزن مشفّرة ومحدش بيشوفها. للتواصل: mohamed4841132@gmail.com</p>`
+        : isTerms
+        ? `<p>استخدامك للبوت معناه إنك موافق على الاستخدام الشخصي المشروع. ممنوع استخدام البوت في أي حاجة مخالفة للقانون أو لإيذاء الآخرين.</p><p>البوت بيساعد وبيحاول يكون دقيق، لكن ممكن يغلط — راجع أي معلومة مهمة قبل ما تعتمد عليها.</p><p>محتوى ١٨+ في الخاص بس، وللمستخدمين ١٨ سنة أو أكتر.</p><p>الخدمة مجانية وبتتحسّن باستمرار، وممكن تتوقف أو تتغيّر في أي وقت. للتواصل: mohamed4841132@gmail.com</p>`
+        : `<h2>NOXA AI</h2><p>مساعد ذكي على تيليجرام من <b>تيم استوديو NOXAR</b>. بيفهمك، بيفكّرك، بيبحث، بيولّد صور، وبيقرا ملفاتك وصورك.</p><p><a href="https://t.me/NoxaAi48_Bot">افتح البوت على تيليجرام</a></p><p>المطوّر: مهندس محمد علي — <a href="https://t.me/Mohamedali17i">@Mohamedali17i</a></p>`;
+      const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} — NOXA AI</title><style>body{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#0b0f19;color:#e8ecf5;margin:0;padding:40px 20px;line-height:1.9}main{max-width:680px;margin:auto;background:#131a29;border:1px solid #24304a;border-radius:18px;padding:28px}a{color:#6ea8ff}h1,h2{color:#fff}nav{margin-top:24px;font-size:14px;color:#9fb0cc}nav a{margin-inline-end:14px}</style></head><body><main><h1>${title}</h1>${body}<nav><a href="/site">الرئيسية</a><a href="/privacy">الخصوصية</a><a href="/terms">الشروط</a></nav></main></body></html>`;
+      return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } });
+    }
+    if (path === "/admin/pts" && url.searchParams.get("key") === env.ADMIN_KEY) {
+      const c = url.searchParams.get("chat") || String(env.OWNER_ID || OWNER_ID);
+      try {
+        const me = await getKv(env, "bot_username");
+        return j({ points: await pointsText(env, c, me), top: await topText(env), invite: await inviteText(env, c, me) });
+      } catch (e) { return j({ error: String(e && e.stack || e).slice(0, 500) }); }
+    }
+    if (path === "/admin/preview" && url.searchParams.get("key") === env.ADMIN_KEY) {
+      const c = url.searchParams.get("chat") || String(env.OWNER_ID || OWNER_ID);
+      const me = await getKv(env, "bot_username");
+      const pts = await pointsText(env, c, me);
+      const inv = await inviteText(env, c, me);
+      const top = await topText(env);
+      const refRows = (await db(env, `SELECT referred, referrer, at FROM referrals ORDER BY at DESC LIMIT 3`)).results || [];
+      const bubble = (side, t) => `<div class="row ${side}"><div class="b">${mdLite(t)}</div></div>`;
+      const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NOXA AI — معاينة</title><style>body{margin:0;background:#0e1621;font-family:system-ui,Tahoma,sans-serif;color:#e9eef6}.wrap{max-width:430px;margin:0 auto;padding:14px}.hdr{display:flex;gap:10px;align-items:center;padding:10px 4px 16px;border-bottom:1px solid #1d2a3a;margin-bottom:14px}.av{width:38px;height:38px;border-radius:50%;background:#2b5278;display:flex;align-items:center;justify-content:center;font-weight:700}.nm{font-weight:600}.sub{font-size:12px;color:#8fa6bf}.row{display:flex;margin:8px 0}.row.user{justify-content:flex-start}.row.bot{justify-content:flex-end}.b{max-width:82%;padding:9px 13px;border-radius:14px;font-size:14px;line-height:1.8;white-space:pre-wrap;word-break:break-word}.row.user .b{background:#182533;border-top-right-radius:4px}.row.bot .b{background:#2b5278;border-top-left-radius:4px}a{color:#8fc3ff}</style></head><body><div class="wrap"><div class="hdr"><div class="av">N</div><div><div class="nm">NOXA AI</div><div class="sub">@${esc(me || "NoxaAi48_Bot")}</div></div></div>${bubble("user", "نقاطي")}${bubble("bot", pts)}${bubble("user", "لينك الدعوة")}${bubble("bot", inv)}${bubble("user", "الصدارة")}${bubble("bot", top)}${bubble("bot", "دعوات مسجلة: " + arNum(refRows.length) + " — آخر واحدة: " + (refRows[0] ? arNum(refRows[0].referred) : "لا يوجد"))}</div></body></html>`;
+      return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } });
+    }
+    if (path === "/dashboard" && url.searchParams.get("key") === env.ADMIN_KEY) {
+      const one = async (q, ...a) => { try { return (await dbOne(env, q, ...a)) || {}; } catch (e) { return {}; } };
+      const many = async (q, ...a) => { try { return (await db(env, q, ...a)).results || []; } catch (e) { return []; } };
+      const users = (await one(`SELECT count(*) c FROM users`)).c || 0;
+      const msgs = (await one(`SELECT count(*) c FROM messages WHERE role='user'`)).c || 0;
+      const pts = (await one(`SELECT COALESCE(SUM(balance),0) s FROM points`)).s || 0;
+      const openEsc = (await one(`SELECT count(*) c FROM escalations WHERE status='new'`)).c || 0;
+      const escs = await many(`SELECT id, user_id, substr(text,1,90) t, status FROM escalations ORDER BY id DESC LIMIT 10`);
+      const top = await many(`SELECT substr(content,1,60) t, count(*) c FROM messages WHERE role='user' GROUP BY substr(content,1,60) ORDER BY c DESC LIMIT 10`);
+      const last = await many(`SELECT chat_id, first_name, last_seen FROM users ORDER BY last_seen DESC LIMIT 10`);
+      const rows = (a) => a.map((r) => `<tr>${Object.values(r).map((v) => `<td>${esc(String(v == null ? "" : v))}</td>`).join("")}</tr>`).join("");
+      const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NOXA AI — لوحة التحكم</title><style>body{font-family:system-ui,Tahoma,sans-serif;background:#0b0f19;color:#e8ecf5;margin:0;padding:28px}main{max-width:900px;margin:auto}h1{font-size:22px}.cards{display:flex;gap:14px;flex-wrap:wrap;margin:18px 0}.card{background:#131a29;border:1px solid #24304a;border-radius:14px;padding:16px 20px;min-width:150px}.card b{display:block;font-size:26px;color:#7ee787}table{width:100%;border-collapse:collapse;background:#131a29;border:1px solid #24304a;border-radius:12px;margin-bottom:22px;font-size:14px}td,th{padding:8px 10px;border-bottom:1px solid #1d2740;text-align:right}h2{font-size:16px;color:#9fb0cc;margin:22px 0 8px}</style></head><body><main><h1>NOXA AI — لوحة التحكم</h1><div class="cards"><div class="card">مستخدمين<b>${arNum(users)}</b></div><div class="card">رسايل المستخدمين<b>${arNum(msgs)}</b></div><div class="card">إجمالي النقاط<b>${arNum(pts)}</b></div><div class="card">تصعيدات مفتوحة<b>${arNum(openEsc)}</b></div></div><h2>آخر الطلبات</h2><table>${rows(top)}</table><h2>آخر المستخدمين</h2><table>${rows(last)}</table><h2>التصعيدات</h2><table>${rows(escs)}</table></main></body></html>`;
+      return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } });
+    }
+    if (path === "/admin/backup" && url.searchParams.get("key") === env.ADMIN_KEY) {
+      const dump = { at: new Date().toISOString(), bot: "NOXA AI" };
+      const tables = ["users", "messages", "facts", "reminders", "escalations", "points", "points_log", "referrals"];
+      for (const t of tables) { try { dump[t] = (await db(env, `SELECT * FROM ${t}`)).results || []; } catch (e) { dump[t] = []; } }
+      return new Response(JSON.stringify(dump, null, 1), { headers: { "content-type": "application/json; charset=utf-8", "content-disposition": `attachment; filename="noxa-backup-${cairoDay()}.json"` } });
+    }
 
     if (path === "/health" || path === "/") {
       let dbOk = false, hb = {};
