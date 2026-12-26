@@ -1805,6 +1805,11 @@ async function handleUpdate(env, upd) {
           }
         } else {
           const desc = String(r?.description || "unknown");
+          if (/member not found|user not found/i.test(desc)) {
+            await dbRun(env, `UPDATE users SET channel_ok=0, channel_checked=? WHERE chat_id=?`, now(), String(chat.id));
+            await tgSend(env, chat.id, "قبل ما نبدأ: اشترك في قناتنا الأول وبعدها ابعتلي أي حاجة 🙌", { reply_markup: { inline_keyboard: [[{ text: "اشترك في القناة 📣", url: "https://t.me/Moali48" }], [{ text: "اشتركت ✅", callback_data: "chk_join" }]] } });
+            return;
+          }
           await logError(env, "channel_check", desc.slice(0, 200));
           const lastA = parseInt((await getKv(env, "alert_channel_at")) || "0", 10);
           if (now() - lastA > 3600000) {
@@ -2598,6 +2603,14 @@ export default {
       else if (tool === "translate") out = await translateTool(args, url.searchParams.get("to") || "en");
       else if (tool === "stocks") out = await stockTool(args);
       else if (tool === "image") { const im = await pollinationsImage(args); out = im ? "image ok len=" + im.length : "image failed"; }
+      else if (tool === "chmember") {
+        const r = await tg(env, "getChatMember", { chat_id: "@Moali48", user_id: Number(args || 0) });
+        out = JSON.stringify({ ok: r?.ok, status: r?.result?.status || null, desc: r?.description || null });
+      } else if (tool === "chme") {
+        const me = await tg(env, "getMe", {});
+        const r = await tg(env, "getChatMember", { chat_id: "@Moali48", user_id: me?.result?.id });
+        out = JSON.stringify({ bot_id: me?.result?.id, ok: r?.ok, status: r?.result?.status || null, desc: r?.description || null });
+      }
       else out = "unknown tool";
       return j({ tool, args, out });
     }
