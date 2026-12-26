@@ -371,6 +371,7 @@ const P_SYS = (facts, summary, u) => `انتِ NOXA AI — مساعدة ذكية
 
 أسلوبك:
 - ردود قصيرة فيها ذكاء: جملة أو جملتين، وكل كلمة ليها لازمة. التفصيل بس لما يستاهل.
+- لأي سؤال عن الطقس أو المسافة/الطريق أو سعر سهم أو ترجمة: لازم تستخدمي الأداة المخصصة (weather / directions / stocks / translate) وتنقلي نتيجتها. ممنوع تجاوبي من معرفتك العامة في الحاجات دي، وممنوع تخترعي أرقام.
 - لما تنقلي معلومة من نتايج بحث: الأسماء والأرقام والتواريخ واللينكات بتتكتب زي ما هي بالحرف. ممنوع تختصري اسم علم أو تغيّري اسم أو تضيف رقم مش موجود.
 - في الكلام العادي (سلام، سؤال بسيط، هزار) خليك في سطر واحد قصير — أقل من ١٥ كلمة. مفيش مقدمات ولا شرح زيادة ولا أسئلة كتير.
 - لو حد سلّم أو سأل عن حالك أكتر من مرة، غيّر صيغة الرد كل مرة ومتكررش نفس الجملة. ردودك لازم تبان إنسان بيرد spontan مش قالب ثابت.
@@ -472,6 +473,10 @@ ${summary ? "\nملخص الكلام اللي فات بينكم:\n" + summary : 
 - escalation_status {} — حالة الطلبات المسجلة للمستخدم.
 - speak {"text":"..."} — تحوّلي الكلام لصوت عربي وتبعته كـ voice note. استخدميها لما المستخدم يطلب "قولها بصوت" أو "رد عليّ بصوت".
 - read_link {"url":"https://..."} — تفتح لينك وتقرا الصفحة كلها وتلخصها. استخدميها لما المستخدم يبعت لينك أو يطلب منك تقرا مقال/صفحة.
+- weather {"place":"القاهرة"} — حالة الطقس والتوقع ٣ أيام.
+- directions {"from":"...","to":"..."} — المسافة والوقت بالعربية بين مكانين.
+- translate {"text":"...","to":"en|ar"} — ترجمة نص.
+- stocks {"symbol":"aapl.us"} — سعر سهم.
 - adult_search {"query":"..."} — بحث عن محتوى قانوني للبالغين (١٨+). في الخاص بس، وبعد تأكيد العمر. خط أحمر مطلق: أي حاجة فيها أطفال، أو إكراه/اعتداء، أو محتوى مسرب/بدون موافقة — رفض بجملة واحدة.
 - sticker {} — تبعت استيكر لما مزاجك يميل: تحية، تهنئة، تشجيع، ضحك، تعاطف. انتي اللي تقدري المناسبة. ممنوع تمامًا: استيكرين في نفس الرد، أو استيكر لو اللي قدامك زعلان/بيشتكي/بيسأل سؤال جدي.
 - escalate {"task":"وصف تفصيلي للطلب","kind":"browser|signup|booking|build|files"} — لأي طلب محتاج حاجة أكبر منك: تدخلي موقع وتعملي حاجة فيه، تسجلي حساب، تحجزي موعد/تذكرة، تبني تطبيق أو تعدلي ملفات المستخدم. متحاوليش تعمليها بنفسك ومتقوليش إنك عملتيها.
@@ -572,6 +577,9 @@ async function newsRss(query) {
   const urls = [
     `https://www.bing.com/news/search?q=${encodeURIComponent(query)}&format=RSS&setlang=ar`,
     `https://news.google.com/rss/search?q=${encodeURIComponent(query)}&hl=ar&gl=EG&ceid=EG:ar`,
+    "https://www.aljazeera.net/aljazeerarss/a7c186be-1baa-4bd4-9d80-a84db769f779/73d0e1b4-532f-45ef-b135-bfdff8b8cab9",
+    "https://www.skynewsarabia.com/web/rss/97.xml",
+    "https://www.youm7.com/rss/SectionRss?SectionID=65",
     "https://feeds.bbci.co.uk/arabic/rss.xml",
   ];
   for (const u of urls) {
@@ -607,7 +615,9 @@ function newsQuery(t) {
 async function serperSearch(env, q, n = 6) {
   const key = (env.SERPER_KEY || (await getKv(env, "serper_key")) || "").trim();
   if (!key) return null;
+  if ((await getKv(env, "serper_off")) === "1") return { quota: true };
   try {
+    await bumpUsage(env, "serper");
     const r = await fetch("https://google.serper.dev/search", { method: "POST", headers: { "X-API-KEY": key, "content-type": "application/json" }, body: JSON.stringify({ q, num: n, gl: "eg", hl: "ar" }), signal: withTimeout(9000) });
     if (r.status === 401 || r.status === 403 || r.status === 429) return { quota: true };
     if (!r.ok) return null;
@@ -623,6 +633,7 @@ async function tavilySearch(env, q, n = 6) {
   const key = (env.TAVILY_KEY || (await getKv(env, "tavily_key")) || "").trim();
   if (!key) return null;
   try {
+    await bumpUsage(env, "tavily");
     const r = await fetch("https://api.tavily.com/search", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ api_key: key, query: q, max_results: n, search_depth: "basic" }), signal: withTimeout(9000) });
     if (r.status === 401 || r.status === 429 || r.status === 432 || r.status === 433) return { quota: true };
     if (!r.ok) return null;
@@ -717,6 +728,111 @@ async function escalateSearch(env, chatId, question) {
     const id = ins?.meta?.last_row_id || null;
     try { await setKv(env, "esc_pending_flag", String(now())); } catch (e) {}
     return id;
+  } catch (e) { return null; }
+}
+
+async function bumpUsage(env, provider) {
+  try {
+    await dbRun(env, `CREATE TABLE IF NOT EXISTS usage (provider TEXT, day TEXT, count INTEGER DEFAULT 0, PRIMARY KEY(provider, day))`);
+    await dbRun(env, `INSERT INTO usage (provider, day, count) VALUES (?,?,1) ON CONFLICT(provider, day) DO UPDATE SET count = count + 1`, String(provider), cairoDay());
+  } catch (e) {}
+}
+
+async function weatherTool(place) {
+  try {
+    const g = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(place || "Cairo")}&count=1&language=ar&format=json`, { signal: withTimeout(8000) });
+    const gd = await g.json();
+    const c = gd?.results?.[0];
+    if (!c) return `مش لاقي مكان اسمه «${place}».`;
+    const w = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c.latitude}&longitude=${c.longitude}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=3`, { signal: withTimeout(8000) });
+    const d = await w.json();
+    const cur = d?.current || {};
+    const daily = d?.daily || {};
+    const codes = { 0: "صافي", 1: "صافي غالبًا", 2: "غيوم متفرقة", 3: "غيوم", 45: "شبورة", 48: "شبورة متجمدة", 51: "رش خفيف", 53: "رش", 55: "رش كثيف", 61: "مطر خفيف", 63: "مطر", 65: "مطر غزير", 71: "تلج خفيف", 73: "تلج", 75: "تلج كثيف", 80: "زخات مطر", 81: "زخات متوسطة", 82: "زخات غزيرة", 95: "رعد وبرق", 96: "رعد مع تلج", 99: "رعد قوي" };
+    const days = (daily.time || []).slice(0, 3).map((t, i) => `${t}: من ${Math.round(daily.temperature_2m_min?.[i])}° لـ ${Math.round(daily.temperature_2m_max?.[i])}° — مطر ${daily.precipitation_probability_max?.[i] ?? 0}%`).join("\n");
+    return `الطقس في ${c.name} دلوقتي: ${Math.round(cur.temperature_2m)}° و${codes[cur.weather_code] || "حالة غير معروفة"}، رطوبة ${cur.relative_humidity_2m}%، رياح ${cur.wind_speed_10m} كم/س.\n\nالتوقع:\n${days}\n\n(المصدر: Open-Meteo)`;
+  } catch (e) { return "مش قادر أجيب الطقس دلوقتي."; }
+}
+
+async function directionsTool(from, to) {
+  try {
+    const geo = async (q) => {
+      const r = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(q)}&format=jsonv2&limit=1&accept-language=ar`, { headers: { "user-agent": "NOXA-AI-bot/1.0 (contact: mohamed4841132@gmail.com)" }, signal: withTimeout(9000) });
+      const d = await r.json();
+      return d?.[0] ? { lat: parseFloat(d[0].lat), lon: parseFloat(d[0].lon), name: d[0].display_name.split(",")[0] } : null;
+    };
+    const a = await geo(from), b = await geo(to);
+    if (!a) return `مش لاقي «${from}».`;
+    if (!b) return `مش لاقي «${to}».`;
+    let km = null, min = null;
+    try {
+      const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${a.lon},${a.lat};${b.lon},${b.lat}?overview=false`, { signal: withTimeout(9000) });
+      const d = await r.json();
+      const route = d?.routes?.[0];
+      if (route) { km = (route.distance / 1000).toFixed(1); min = Math.round(route.duration / 60); }
+    } catch (e) {}
+    if (km === null) {
+      const R = 6371, toRad = (x) => x * Math.PI / 180;
+      const dLat = toRad(b.lat - a.lat), dLon = toRad(b.lon - a.lon);
+      const h = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLon / 2) ** 2;
+      const straight = 2 * R * Math.asin(Math.sqrt(h));
+      km = (straight * 1.25).toFixed(1);
+      min = Math.round(straight * 1.25 / 70 * 60);
+      return `من ${a.name} لـ ${b.name}: حوالي ${km} كم (مسافة تقديرية على الطريق) وحوالي ${min} دقيقة بالعربية.`;
+    }
+    return `من ${a.name} لـ ${b.name}: ${km} كم، حوالي ${min} دقيقة بالعربية.\n(المسار من OSRM وOpenStreetMap)`;
+  } catch (e) { return "مش قادر أحسب الطريق دلوقتي."; }
+}
+
+async function translateTool(text, to) {
+  const t = String(text || "").trim();
+  if (!t) return "محتاج النص اللي أترجمه.";
+  const target = /^en/i.test(to || "") ? "en" : /^ar/i.test(to || "") ? "ar" : (/[\u0600-\u06FF]/.test(t) ? "en" : "ar");
+  const pair = target === "en" ? "ar|en" : "en|ar";
+  try {
+    const r = await fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(t.slice(0, 480))}&langpair=${pair}`, { signal: withTimeout(9000) });
+    const d = await r.json();
+    const out = d?.responseData?.translatedText;
+    if (!out) return "الترجمة مش متاحة دلوقتي.";
+    return out;
+  } catch (e) { return "الترجمة مش متاحة دلوقتي."; }
+}
+
+async function stockTool(sym) {
+  const s0 = String(sym || "").trim().toLowerCase();
+  if (!s0) return "محتاج اسم السهم أو الكود.";
+  const map = { apple: "aapl.us", microsoft: "msft.us", google: "googl.us", tesla: "tsla.us", nvidia: "nvda.us", amazon: "amzn.us", meta: "meta.us", "فوري": "fawry.egx" };
+  const q = map[s0] || (/\.[a-z]{2,3}$/.test(s0) ? s0 : s0 + ".us");
+  try {
+    try {
+      const y = await fetch(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(q.replace(/\.us$/, "").toUpperCase())}?interval=1d&range=1d`, { headers: { "user-agent": "Mozilla/5.0" }, signal: withTimeout(9000) });
+      const yd = await y.json();
+      const meta = yd?.chart?.result?.[0]?.meta;
+      if (meta?.regularMarketPrice) {
+        const cur = meta.currency || "USD";
+        return `${String(meta.symbol || q).toUpperCase()}: ${meta.regularMarketPrice} ${cur} (افتتاح ${meta.regularMarketOpen ?? "-"} / أعلى ${meta.regularMarketDayHigh ?? "-"} / أقل ${meta.regularMarketDayLow ?? "-"}) — Yahoo Finance`;
+      }
+    } catch (e) {}
+    const r = await fetch(`https://stooq.com/q/l/?s=${encodeURIComponent(q)}&f=sd2t2ohlcv&h&e=csv`, { signal: withTimeout(9000) });
+    const txt = await r.text();
+    const line = txt.trim().split("\n")[1];
+    if (!line) return "مش لاقي بيانات للسهم ده.";
+    const c = line.split(",");
+    if (!c[6] || c[6] === "N/D") return "مفيش تداول على السهم ده دلوقتي.";
+    return `${c[0].toUpperCase()}: ${c[6]} (${c[3]} — ${c[4]}) بتاريخ ${c[1]} — Stooq`;
+  } catch (e) { return "أسعار الأسهم مش متاحة دلوقتي."; }
+}
+
+async function pollinationsImage(prompt) {
+  try {
+    const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(String(prompt).slice(0, 300))}?width=768&height=768&nologo=true&safe=true`;
+    const r = await fetch(url, { signal: withTimeout(25000) });
+    if (!r.ok) return null;
+    const buf = new Uint8Array(await r.arrayBuffer());
+    if (buf.length < 5000) return null;
+    let s = "";
+    for (let i = 0; i < buf.length; i++) s += String.fromCharCode(buf[i]);
+    return btoa(s);
   } catch (e) { return null; }
 }
 
@@ -870,6 +986,8 @@ async function sendVoiceBytes(env, chatId, bytes, mime) {
 }
 
 async function imageGen(env, prompt) {
+  const poll = await pollinationsImage(prompt);
+  if (poll) return { image: poll, provider: "pollinations" };
   const models = ["@cf/black-forest-labs/flux-1-schnell"];
   for (const model of models) {
     try {
@@ -884,27 +1002,25 @@ async function imageGen(env, prompt) {
 }
 
 /* ------------------------------------------------------------------ gmail */
-async function googleToken(env, force = false) {
-  const row = await dbOne(env, `SELECT * FROM oauth WHERE provider='google'`);
+async function googleToken(env, chatId, force = false) {
+  const id = String(chatId || "");
+  await dbRun(env, `CREATE TABLE IF NOT EXISTS oauth_users (chat_id TEXT PRIMARY KEY, email TEXT, refresh_token TEXT, access_token TEXT, expires_at INTEGER, scope TEXT, updated_at INTEGER)`).catch(() => {});
+  let row = id ? await dbOne(env, `SELECT * FROM oauth_users WHERE chat_id=?`, id) : null;
+  if (!row && id && id === String(env.OWNER_ID || "")) row = await dbOne(env, `SELECT * FROM oauth WHERE provider='google'`);
   if (!row?.refresh_token) return null;
-  if (!force && row.access_token && row.expires_at > now() + 60_000) return row.access_token;
-  const body = new URLSearchParams({
-    client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET,
-    refresh_token: row.refresh_token, grant_type: "refresh_token",
-  });
+  if (!force && row.access_token && row.expires_at > now() + 60000) return row.access_token;
+  const body = new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, refresh_token: row.refresh_token, grant_type: "refresh_token" });
   const r = await fetch("https://oauth2.googleapis.com/token", { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body });
   const d = await r.json();
-  if (!d.access_token) {
-    console.error("gmail_refresh_fail", JSON.stringify(d).slice(0, 200));
-    try { await setKv(env, "gmail_broken", String(now())); } catch (e) {}
-    return null;
-  }
-  await dbRun(env, `UPDATE oauth SET access_token=?, expires_at=?, updated_at=? WHERE provider='google'`, d.access_token, now() + (d.expires_in || 3500) * 1000, now());
-  try { await setKv(env, "gmail_broken", "0"); } catch (e) {}
+  if (!d.access_token) { console.error("gmail_refresh_fail", JSON.stringify(d).slice(0, 200)); return null; }
+  const exp = now() + (d.expires_in || 3500) * 1000;
+  if (id) await dbRun(env, `UPDATE oauth_users SET access_token=?, expires_at=?, updated_at=? WHERE chat_id=?`, d.access_token, exp, now(), id).catch(() => {});
+  else await dbRun(env, `UPDATE oauth SET access_token=?, expires_at=?, updated_at=? WHERE provider='google'`, d.access_token, exp, now());
   return d.access_token;
 }
-async function gmailSearch(env, q, max = 5) {
-  const t = await googleToken(env);
+
+async function gmailSearch(env, chatId, q, max = 5) {
+  const t = await googleToken(env, chatId);
   if (!t) return { error: "الإيميل مش متوصل لسه." };
   const url = `https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=${Math.min(max, 10)}&q=${encodeURIComponent(q || "")}`;
   const r = await fetch(url, { headers: { authorization: `Bearer ${t}` } });
@@ -918,8 +1034,8 @@ async function gmailSearch(env, q, max = 5) {
   }
   return { messages: out };
 }
-async function gmailGet(env, id, tok) {
-  const t = tok || (await googleToken(env));
+async function gmailGet(env, chatId, id, tok) {
+  const t = tok || (await googleToken(env, chatId));
   if (!t) return null;
   const r = await fetch(`https://gmail.googleapis.com/gmail/v1/users/me/messages/${id}?format=full`, { headers: { authorization: `Bearer ${t}` } });
   if (!r.ok) return null;
@@ -945,8 +1061,8 @@ function b64urlEncode(str) {
   let bin = ""; for (const b of bytes) bin += String.fromCharCode(b);
   return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
-async function gmailSend(env, { to, subject, body, threadId, inReplyTo }) {
-  const t = await googleToken(env);
+async function gmailSend(env, chatId, { to, subject, body, threadId, inReplyTo }) {
+  const t = await googleToken(env, chatId);
   if (!t) return { error: "الإيميل مش متوصل." };
   const headers = [
     `To: ${to}`, `Subject: ${subject}`, "MIME-Version: 1.0",
@@ -1081,7 +1197,8 @@ async function agentReply(env, chatId, userText, user, extra = {}) {
     }
     const noRes = /(مفيش نتايج|مفيش نتيجة|مش لاقي|مش لاقية|مقدرتش ألاقي|مقدرتش الاقي|معرفش|مش عارف|مش عارفة|مش متأكد|مش متأكدة)/i;
     const RED2 = /(طفل|أطفال|اطفال|قاصر|تحت 18|underage|child|loli|minor|اغتصاب|إكراه|اكراه|مسرب|مسروق|بدون موافقة)/i;
-    if (noRes.test(String(text || "")) && !RED2.test(userText) && String(text).length < 400) {
+    const emailish = /(إيميل|ايميل|ايميلات|إيميلات|gmail|بريد)/i.test(String(userText) + " " + String(text || ""));
+    if (noRes.test(String(text || "")) && !RED2.test(userText) && !emailish && String(text).length < 400) {
       await escalateSearch(env, chatId, userText);
       return { reply: "بدور على ده وأرجعلك بأول نتيجة ألاقيها 🔎", image: null, trace, handled: true };
     }
@@ -1110,7 +1227,7 @@ function parseToolCall(text) {
   }
   return null;
 }
-const KNOWN_TOOLS = ["web_search", "remember", "reminder_add", "reminder_list", "reminder_cancel", "image_generate", "email_search", "email_read", "email_draft", "escalate", "escalation_status", "sticker", "adult_search", "read_link", "speak"];
+const KNOWN_TOOLS = ["web_search", "weather", "directions", "translate", "stocks", "remember", "reminder_add", "reminder_list", "reminder_cancel", "image_generate", "email_search", "email_read", "email_draft", "escalate", "escalation_status", "sticker", "adult_search", "read_link", "speak"];
 
 function normArgs(a) {
   const o = { ...(a || {}) };
@@ -1167,6 +1284,10 @@ async function runTool(env, chatId, tool, rawArgs, user) {
       } catch (e) { return { text: "مقدرتش أفتح اللينك." }; }
     }
 
+    if (tool === "weather") return { text: await weatherTool(a.place || a.city || a.query || "") };
+    if (tool === "directions") return { text: await directionsTool(a.from || a.start || "", a.to || a.destination || "") };
+    if (tool === "translate") return { text: await translateTool(a.text || a.query || "", a.to || a.target || "") };
+    if (tool === "stocks") return { text: await stockTool(a.symbol || a.query || "") };
     if (tool === "web_search") {
       const q = String(a.query || "");
       if (/(سعر|بكام|كام\s|دولار|يورو|ريال|دينار|جنيه|عمله|عملة)/i.test(q)) {
@@ -1275,13 +1396,13 @@ async function runTool(env, chatId, tool, rawArgs, user) {
     }
 
     if (tool === "email_search") {
-      const r = await gmailSearch(env, a.query || "", a.max || 5);
+      const r = await gmailSearch(env, chatId, a.query || "", a.max || 5);
       if (r.error) return { text: r.error };
       if (!r.messages.length) return { text: "مفيش إيميلات بالبحث ده." };
       return { text: r.messages.map((m) => `id:${m.id} | من: ${m.from} | ${m.subject} | ${m.date}\n${(m.snippet || "").slice(0, 160)}`).join("\n\n") };
     }
     if (tool === "email_read") {
-      const m = await gmailGet(env, a.id);
+      const m = await gmailGet(env, chatId, a.id);
       if (!m) return { text: "مش لاقي الإيميل ده." };
       return { text: `من: ${m.from}\nالموضوع: ${m.subject}\nالتاريخ: ${m.date}\n\n${m.body}` };
     }
@@ -1688,6 +1809,11 @@ async function handleUpdate(env, upd) {
     return;
   }
 
+  const dirMatch = text.match(/(?:الطريق|المسافة|مسار)\s+(?:من|بين)\s+(.+?)\s+(?:لـ|ل|إلى|الى)\s+(.+)$/i);
+  if (dirMatch) { await tgSend(env, chat.id, await directionsTool(dirMatch[1].trim(), dirMatch[2].trim())); return; }
+  const wxMatch = text.match(/^(?:الطقس|الجو|درجة الحرارة)\s*(?:في|فى|ب)?\s*(.{2,40})?$/i);
+  if (wxMatch) { const place = (wxMatch[1] || "").replace(/[؟?].*$/, "").trim() || "القاهرة"; await tgSend(env, chat.id, await weatherTool(place)); return; }
+
   const isOwnerUser = String(from.id || chat.id) === OWNER_ID || String(chat.id) === OWNER_ID;
   if (isGroup && isOwnerUser && /(نوكسا|noxa)/i.test(text) && /(اسكت|بطل كلام|قفل|كفاية)/i.test(text)) {
     await dbRun(env, `UPDATE users SET group_mode=0 WHERE chat_id=?`, String(chat.id));
@@ -1740,6 +1866,18 @@ async function handleUpdate(env, upd) {
     return;
   }
 
+  if (/^(اربط ايميلي|اربط إيميلي|ربط الايميل|ربط الإيميل|connect email)$/i.test(text.trim())) {
+    const origin = new URL(env.__ORIGIN__ || "https://noxa-ai.mohamed484669.workers.dev").origin;
+    const link = oauthStartUrl(env, "https://noxa-ai.mohamed484669.workers.dev", String(chat.id));
+    await tgSend(env, chat.id, `تمام. اللينك ده بيوديك لجوجل تختار إيميلك وتوافق بنفسك — أنا عمري ما هطلب باسوردك.\n\n${link}\n\nهقرا وألخص وأبعت بإذنك بس، وأي وقت تقدر تكتب «شيل ايميلي» وأمسح الوصول فورًا.`);
+    return;
+  }
+  if (/^(شيل ايميلي|شيل إيميلي|الغي الايميل|اقفل الايميل|disconnect email)$/i.test(text.trim())) {
+    try { await dbRun(env, `DELETE FROM oauth_users WHERE chat_id=?`, String(chat.id)); } catch (e) {}
+    try { await dbRun(env, `UPDATE users SET email_on=0 WHERE chat_id=?`, String(chat.id)); } catch (e) {}
+    await tgSend(env, chat.id, "تم ✅ شلت الوصول لإيميلك ومسحت التوكن. مش هقرا أي حاجة تانية.");
+    return;
+  }
   if (/^(المتجر|متجر النقاط|store)$/i.test(text.trim())) { await tgSend(env, chat.id, await storeText(env, chat.id)); return; }
   const buyMatch = text.trim().match(/^(?:اشتري|اشتريات|buy)\s+(.+)$/i);
   if (buyMatch) { await tgSend(env, chat.id, await buyPerk(env, chat.id, buyMatch[1])); return; }
@@ -1784,8 +1922,12 @@ async function handleUpdate(env, upd) {
       return;
     }
     if (cmd === "/help") {
-      await tgSend(env, chat.id, `<b>اللي أقدر أعمله:</b>\n• كلام عادي — أسئلة، نصايح، ترجمة، تلخيص\n• "فكرني بعد ساعة بـ..." — تذكيرات\n• "ابحثلي عن..." — بحث ويب\n• "ارسم/ولّد صورة..." — توليد صور\n• ابعتلي صورة أو PDF أو ملف وأنا أقراه\n• صوت: ابعتلي فويس وأنا أسمعه\n• إيميل: قراءة ورد (لما يتوصل)\n\n<b>أوامر:</b>\n/reset — تمسح المحادثة والذاكرة\n/id — رقم الشات\n/email on|off — تنبيهات الإيميل\n/digest 21 — ميعاد ملخص اليوم\n/export — تصدير المحادثة كملف JSON
-/health — حالة البوت\n/about — مين مطوّر البوت وطريقة التواصل\n\nأي حاجة تانية اكتبها عادي.`, { reply_markup: { inline_keyboard: [[{ text: "امسح ذاكرتي 🧹", callback_data: "clear_mem" }]] } });
+      await tgSend(env, chat.id, `<b>اللي أقدر أعمله:</b>\n• كلام عادي — أسئلة، نصايح، ترجمة، تلخيص\n• "فكرني بعد ساعة بـ..." — تذكيرات\n• "ابحثلي عن..." — بحث ويب حقيقي
+• "الطقس في..." — حالة الجو والتوقع
+• "الطريق من... لـ..." — مسافة ووقت
+• "ترجم..." — ترجمة عربي/إنجليزي
+• "سعر سهم..." — أسعار الأسهم\n• "ارسم/ولّد صورة..." — توليد صور\n• ابعتلي صورة أو PDF أو ملف وأنا أقراه\n• صوت: ابعتلي فويس وأنا أسمعه\n• إيميل: قراءة ورد (لما يتوصل)\n\n<b>أوامر:</b>\n/reset — تمسح المحادثة والذاكرة\n/id — رقم الشات\n/email on|off — تنبيهات الإيميل\n/digest 21 — ميعاد ملخص اليوم\n/export — تصدير المحادثة كملف JSON
+/health — حالة البوت\n/about — مين مطوّر البوت وطريقة التواصل\n\n<b>النقاط:</b>\nنقاطي — رصيدك\nالصدارة — ترتيب الأسبوع\nدعوة — لينك الدعوة بتاعك\nالمتجر — مكافآت تشتريها بنقاطك\n\nأي حاجة تانية اكتبها عادي.`, { reply_markup: { inline_keyboard: [[{ text: "امسح ذاكرتي 🧹", callback_data: "clear_mem" }]] } });
       return;
     }
     if (cmd === "/reset") { await clearMemory(env, chat.id); await tgSend(env, chat.id, "تمّ ✅ مسحت المحادثة والذاكرة. نبدأ من جديد."); return; }
@@ -1975,7 +2117,7 @@ async function handleCallback(env, cb) {
     const row = await dbOne(env, `SELECT * FROM pending WHERE id=? AND chat_id=?`, id, chatId);
     if (!row) { await tgSend(env, chatId, "المسودة دي قديمة أو اتلغت."); return; }
     const p = JSON.parse(row.payload);
-    const res = await gmailSend(env, p);
+    const res = await gmailSend(env, chat.id, p);
     await dbRun(env, `DELETE FROM pending WHERE id=?`, id);
     await tgSend(env, chatId, res.ok ? `اتبعت ✅ لـ ${esc(p.to)}` : `مقدرتش أبعت: ${esc(res.error || "مشكلة")}`);
     return;
@@ -2003,6 +2145,15 @@ async function cronTick(env) {
       await setKv(env, "alert_down_at", String(t));
       await tgSend(env, owner, `⚠️ البوت كان واقف حوالي ${arNum(gapMin)} دقيقة ورجع شغال دلوقتي.`);
     }
+    try {
+      const su = (await dbOne(env, `SELECT COALESCE(SUM(count),0) c FROM usage WHERE provider='serper' AND day>=?`, cairoDay(t - 86400000 * 30)))?.c || 0;
+      const tu = (await dbOne(env, `SELECT COALESCE(SUM(count),0) c FROM usage WHERE provider='tavily' AND day>=?`, cairoDay(t - 86400000 * 30)))?.c || 0;
+      const lastQ = parseInt((await getKv(env, "alert_quota_at")) || "0", 10);
+      if ((su >= 2000 || tu >= 800) && t - lastQ > 86400000) {
+        await setKv(env, "alert_quota_at", String(t));
+        await tgSend(env, owner, `⚠️ استهلاك البحث قرّب يخلص: Serper ${arNum(su)} من ٢٥٠٠، Tavily ${arNum(tu)} من ١٠٠٠.`);
+      }
+    } catch (e) {}
     const errs = (await dbOne(env, `SELECT count(*) c FROM errors WHERE ts>?`, t - 3600000))?.c || 0;
     const lastErr = parseInt((await getKv(env, "alert_err_at")) || "0", 10);
     if (errs >= 5 && t - lastErr > 3600000) {
@@ -2060,7 +2211,7 @@ async function cronTick(env) {
     if (users.length && has) {
       for (const u of users) {
         try {
-          const r = await gmailSearch(env, "is:unread -category:promotions -category:social newer_than:1d", 3);
+          const r = await gmailSearch(env, u.chat_id, "is:unread -category:promotions -category:social newer_than:1d", 3);
           const msgs = (r.messages || []).filter((m) => true);
           if (msgs.length) {
             const list = msgs.slice(0, 3).map((m) => `• ${esc((m.from || "").split("<")[0])}: ${esc(m.subject || "")}`).join("\n");
@@ -2075,7 +2226,7 @@ async function cronTick(env) {
   for (const u of users2) {
     if (p.h === (u.digest_hour ?? 21) && p.mi < 5 && u.last_digest !== p.date) {
       try {
-        const r = await gmailSearch(env, "is:unread newer_than:1d", 8);
+        const r = await gmailSearch(env, u.chat_id, "is:unread newer_than:1d", 8);
         const msgs = r.messages || [];
         const body = msgs.length ? msgs.map((m) => `• ${esc((m.from || "").split("<")[0])} — ${esc(m.subject || "")}`).join("\n") : "مفيش إيميلات جديدة النهاردة ✨";
         await tgSend(env, u.chat_id, `🗓️ <b>ملخص إيميل ${p.date}</b>\n${body}`);
@@ -2086,7 +2237,7 @@ async function cronTick(env) {
 }
 
 /* ------------------------------------------------------------------ oauth */
-function oauthStartUrl(env, origin) {
+function oauthStartUrl(env, origin, chatId) {
   const redirect = `${origin}/oauth/google/callback`;
   const params = new URLSearchParams({
     client_id: env.GOOGLE_CLIENT_ID || "",
@@ -2096,7 +2247,7 @@ function oauthStartUrl(env, origin) {
     prompt: "consent",
     include_granted_scopes: "true",
     scope: "https://www.googleapis.com/auth/gmail.readonly https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/userinfo.email",
-    state: env.WEBHOOK_SECRET || "s",
+    state: `${chatId || "owner"}:${env.WEBHOOK_SECRET || "s"}`,
   });
   return `https://accounts.google.com/o/oauth2/v2/auth?${params}`;
 }
@@ -2152,8 +2303,9 @@ export default {
       const topUsers = await many(`SELECT u.first_name, u.username, count(m.id) c FROM users u LEFT JOIN messages m ON m.chat_id=u.chat_id AND m.role='user' GROUP BY u.chat_id ORDER BY c DESC LIMIT 7`);
       const errs = await many(`SELECT kind, substr(msg,1,70) m, ts FROM errors ORDER BY id DESC LIMIT 7`);
       const errCount = (await one(`SELECT count(*) c FROM errors WHERE ts>?`, Date.now() - 86400000)).c || 0;
+      const usage = await many(`SELECT provider, day, count FROM usage ORDER BY day DESC, provider LIMIT 12`);
       const rows = (a) => a.map((r) => `<tr>${Object.values(r).map((v) => `<td>${esc(String(v == null ? "" : v))}</td>`).join("")}</tr>`).join("");
-      const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NOXA AI — لوحة التحكم</title><style>body{font-family:system-ui,Tahoma,sans-serif;background:#0b0f19;color:#e8ecf5;margin:0;padding:28px}main{max-width:900px;margin:auto}h1{font-size:22px}.cards{display:flex;gap:14px;flex-wrap:wrap;margin:18px 0}.card{background:#131a29;border:1px solid #24304a;border-radius:14px;padding:16px 20px;min-width:150px}.card b{display:block;font-size:26px;color:#7ee787}table{width:100%;border-collapse:collapse;background:#131a29;border:1px solid #24304a;border-radius:12px;margin-bottom:22px;font-size:14px}td,th{padding:8px 10px;border-bottom:1px solid #1d2740;text-align:right}h2{font-size:16px;color:#9fb0cc;margin:22px 0 8px}</style></head><body><main><h1>NOXA AI — لوحة التحكم</h1><div class="cards"><div class="card">مستخدمين<b>${arNum(users)}</b></div><div class="card">رسايل المستخدمين<b>${arNum(msgs)}</b></div><div class="card">إجمالي النقاط<b>${arNum(pts)}</b></div><div class="card">تصعيدات مفتوحة<b>${arNum(openEsc)}</b></div></div><h2>آخر الطلبات</h2><table>${rows(top)}</table><h2>آخر المستخدمين</h2><table>${rows(last)}</table><h2>نمو يومي (مستخدمين جدد)</h2><table>${rows(growth)}</table><h2>أكتر المستخدمين نشاطًا</h2><table>${rows(topUsers)}</table><h2>أخطاء آخر ٢٤ ساعة: ${arNum(errCount)}</h2><table>${rows(errs)}</table><h2>التصعيدات</h2><table>${rows(escs)}</table></main></body></html>`;
+      const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NOXA AI — لوحة التحكم</title><style>body{font-family:system-ui,Tahoma,sans-serif;background:#0b0f19;color:#e8ecf5;margin:0;padding:28px}main{max-width:900px;margin:auto}h1{font-size:22px}.cards{display:flex;gap:14px;flex-wrap:wrap;margin:18px 0}.card{background:#131a29;border:1px solid #24304a;border-radius:14px;padding:16px 20px;min-width:150px}.card b{display:block;font-size:26px;color:#7ee787}table{width:100%;border-collapse:collapse;background:#131a29;border:1px solid #24304a;border-radius:12px;margin-bottom:22px;font-size:14px}td,th{padding:8px 10px;border-bottom:1px solid #1d2740;text-align:right}h2{font-size:16px;color:#9fb0cc;margin:22px 0 8px}</style></head><body><main><h1>NOXA AI — لوحة التحكم</h1><div class="cards"><div class="card">مستخدمين<b>${arNum(users)}</b></div><div class="card">رسايل المستخدمين<b>${arNum(msgs)}</b></div><div class="card">إجمالي النقاط<b>${arNum(pts)}</b></div><div class="card">تصعيدات مفتوحة<b>${arNum(openEsc)}</b></div></div><h2>آخر الطلبات</h2><table>${rows(top)}</table><h2>آخر المستخدمين</h2><table>${rows(last)}</table><h2>نمو يومي (مستخدمين جدد)</h2><table>${rows(growth)}</table><h2>أكتر المستخدمين نشاطًا</h2><table>${rows(topUsers)}</table><h2>استهلاك مزوّدي البحث</h2><table>${rows(usage)}</table><h2>أخطاء آخر ٢٤ ساعة: ${arNum(errCount)}</h2><table>${rows(errs)}</table><h2>التصعيدات</h2><table>${rows(escs)}</table></main></body></html>`;
       return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } });
     }
     if (path === "/admin/backup" && url.searchParams.get("key") === env.ADMIN_KEY) {
@@ -2386,6 +2538,19 @@ export default {
       return j({ ok: true, set: name });
     }
 
+    if (path === "/admin/tool" && url.searchParams.get("key") === env.ADMIN_KEY) {
+      const tool = url.searchParams.get("tool") || "weather";
+      const args = url.searchParams.get("args") || "";
+      let out = "";
+      if (tool === "weather") out = await weatherTool(args || "Cairo");
+      else if (tool === "directions") { const [f, t2] = args.split("|"); out = await directionsTool(f || "", t2 || ""); }
+      else if (tool === "translate") out = await translateTool(args, url.searchParams.get("to") || "en");
+      else if (tool === "stocks") out = await stockTool(args);
+      else if (tool === "image") { const im = await pollinationsImage(args); out = im ? "image ok len=" + im.length : "image failed"; }
+      else out = "unknown tool";
+      return j({ tool, args, out });
+    }
+
     if (path === "/admin/db" && url.searchParams.get("key") === env.ADMIN_KEY) {
       const q = url.searchParams.get("sql") || "";
       if (!/^\s*(select|with)/i.test(q)) return j({ error: "select only" }, 400);
@@ -2475,19 +2640,22 @@ export default {
 
     if (path === "/google") {
       if (!env.GOOGLE_CLIENT_ID) return txt("GOOGLE_CLIENT_ID مش متظبط.", 400);
-      return Response.redirect(oauthStartUrl(env, url.origin), 302);
+      return Response.redirect(oauthStartUrl(env, url.origin, url.searchParams.get("chat")), 302);
     }
 
     if (path === "/oauth/google/start" && [env.ADMIN_KEY, env.WEBHOOK_SECRET].includes(url.searchParams.get("key"))) {
       if (!env.GOOGLE_CLIENT_ID) return txt("GOOGLE_CLIENT_ID مش متظبط.", 400);
-      return Response.redirect(oauthStartUrl(env, url.origin), 302);
+      return Response.redirect(oauthStartUrl(env, url.origin, url.searchParams.get("chat")), 302);
     }
 
     if (path === "/oauth/google/callback") {
       const code = url.searchParams.get("code");
       const state = url.searchParams.get("state");
       if (!code) return txt("مفيش كود من جوجل: " + (url.searchParams.get("error") || "unknown"), 400);
-      if (state !== (env.WEBHOOK_SECRET || "s")) return txt("state غلط", 400);
+      const stateOk = String(state || "").endsWith(":" + (env.WEBHOOK_SECRET || "s"));
+      if (!stateOk) return txt("state غلط", 400);
+      const stateChat = String(state).split(":")[0];
+      const targetChat = stateChat && stateChat !== "owner" ? stateChat : String(env.OWNER_ID || "");
       const body = new URLSearchParams({
         code, client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET,
         redirect_uri: `${url.origin}/oauth/google/callback`, grant_type: "authorization_code",
@@ -2500,9 +2668,18 @@ export default {
         const ui = await fetch("https://www.googleapis.com/oauth2/v2/userinfo", { headers: { authorization: `Bearer ${d.access_token}` } });
         email = (await ui.json())?.email || "";
       } catch (e) {}
-      await dbRun(env, `INSERT INTO oauth (provider, refresh_token, access_token, expires_at, email, scope, updated_at) VALUES ('google',?,?,?,?,?,?)
-        ON CONFLICT(provider) DO UPDATE SET refresh_token=excluded.refresh_token, access_token=excluded.access_token, expires_at=excluded.expires_at, email=excluded.email, scope=excluded.scope, updated_at=excluded.updated_at`,
-        d.refresh_token, d.access_token, now() + (d.expires_in || 3500) * 1000, email, d.scope || "", now());
+      await dbRun(env, `CREATE TABLE IF NOT EXISTS oauth_users (chat_id TEXT PRIMARY KEY, email TEXT, refresh_token TEXT, access_token TEXT, expires_at INTEGER, scope TEXT, updated_at INTEGER)`).catch(() => {});
+      if (targetChat) {
+        await dbRun(env, `INSERT INTO oauth_users (chat_id, email, refresh_token, access_token, expires_at, scope, updated_at) VALUES (?,?,?,?,?,?,?)
+          ON CONFLICT(chat_id) DO UPDATE SET email=excluded.email, refresh_token=excluded.refresh_token, access_token=excluded.access_token, expires_at=excluded.expires_at, scope=excluded.scope, updated_at=excluded.updated_at`,
+          targetChat, email, d.refresh_token, d.access_token, now() + (d.expires_in || 3500) * 1000, d.scope || "", now());
+      }
+      if (targetChat === String(env.OWNER_ID || "")) {
+        await dbRun(env, `INSERT INTO oauth (provider, refresh_token, access_token, expires_at, email, scope, updated_at) VALUES ('google',?,?,?,?,?,?)
+          ON CONFLICT(provider) DO UPDATE SET refresh_token=excluded.refresh_token, access_token=excluded.access_token, expires_at=excluded.expires_at, email=excluded.email, scope=excluded.scope, updated_at=excluded.updated_at`,
+          d.refresh_token, d.access_token, now() + (d.expires_in || 3500) * 1000, email, d.scope || "", now());
+      }
+      try { await tgSend(env, targetChat, `تم ربط إيميلك ✅\n${email}\nهقرا وألخص وأبعت بإذنك، وأمر «شيل ايميلي» بيلغي الوصول في أي وقت.`); } catch (e) {}
       return new Response(`<html dir="rtl"><body style="font-family:system-ui;padding:40px;text-align:center"><h2>تم ربط جيميل ✅</h2><p>${esc(email)}</p><p>تقدر تقفل الصفحة وترجع لتيليجرام.</p></body></html>`, { headers: { "content-type": "text/html; charset=utf-8" } });
     }
 
