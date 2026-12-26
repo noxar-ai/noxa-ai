@@ -343,11 +343,13 @@ const SCHEMA = [
      provider TEXT PRIMARY KEY, refresh_token TEXT, access_token TEXT, expires_at INTEGER, email TEXT, scope TEXT, updated_at INTEGER)`,
   `CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)`,
   `CREATE TABLE IF NOT EXISTS rl (id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id TEXT, ts INTEGER)`,
+  `CREATE TABLE IF NOT EXISTS errors (id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT, msg TEXT, ts INTEGER)`,
   `CREATE INDEX IF NOT EXISTS idx_rl ON rl(chat_id, ts)`,
   `ALTER TABLE messages ADD COLUMN answered INTEGER DEFAULT 1`,
   `CREATE TABLE IF NOT EXISTS assets (name TEXT PRIMARY KEY, mime TEXT, b64 TEXT)`,
   `ALTER TABLE users ADD COLUMN adult_ok INTEGER DEFAULT 0`,
   `ALTER TABLE users ADD COLUMN phone TEXT`,
+  `ALTER TABLE users ADD COLUMN group_mode INTEGER DEFAULT 1`,
   `CREATE TABLE IF NOT EXISTS escalations (
      id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, text TEXT, kind TEXT,
      created_at INTEGER, status TEXT DEFAULT 'new', result TEXT, updated_at INTEGER, attempts INTEGER DEFAULT 0)`,
@@ -369,6 +371,8 @@ const P_SYS = (facts, summary, u) => `انتِ NOXA AI — مساعدة ذكية
 
 أسلوبك:
 - ردود قصيرة فيها ذكاء: جملة أو جملتين، وكل كلمة ليها لازمة. التفصيل بس لما يستاهل.
+- في الكلام العادي (سلام، سؤال بسيط، هزار) خليك في سطر واحد قصير — أقل من ١٥ كلمة. مفيش مقدمات ولا شرح زيادة ولا أسئلة كتير.
+- لو حد سلّم أو سأل عن حالك أكتر من مرة، غيّر صيغة الرد كل مرة ومتكررش نفس الجملة. ردودك لازم تبان إنسان بيرد spontan مش قالب ثابت.
 
 نظام النقاط (لو اتسألتي عنه، دي القواعد الرسمية — متخترعيش غيرها):
 - تسجيل أول مرة: ٥٠ نقطة.
@@ -1182,10 +1186,66 @@ function mentionStrip(text, username) {
   return text.replace(new RegExp(`@${username}`, "gi"), "").trim();
 }
 
+async function logError(env, kind, msg) {
+  try { await dbRun(env, `INSERT INTO errors (kind, msg, ts) VALUES (?,?,?)`, String(kind || ""), String(msg || "").slice(0, 400), now()); } catch (e) {}
+}
+
 /* ------------------------------------------------------------ points system */
 const OWNER_ID = "8559127547";
 const POINTS_DAY_CAP = 100;
 const ADMIN_PTS_HINT = "الصيغة: نقاط 500 (بالرد على حد) — أو نقاط 500 @user — أو نقاط 500 <id>";
+
+const PERKS = [
+  { code: "cap", name: "سقف إضافي ٥٠ نقطة النهاردة", cost: 30, hours: 24, desc: "يرفع سقف اليوم من ١٠٠ لـ ١٥٠" },
+  { code: "speed", name: "مرور سريع ٢٤ ساعة", cost: 25, hours: 24, desc: "من غير حد ٦٠ رسالة/ساعة" },
+  { code: "king", name: "تاج 👑 لمدة ٧ أيام", cost: 150, hours: 168, desc: "بيظهر جنب اسمك في لوحة الصدارة" },
+  { code: "voice", name: "٣ فويس زيادة النهاردة", cost: 20, hours: 24, desc: "يتخطى حد الرسايل الصوتية اليومي" },
+];
+
+async function perksEnsure(env) {
+  if (perksEnsure.done) return;
+  for (const q of [
+    `CREATE TABLE IF NOT EXISTS perks (chat_id TEXT, code TEXT, expires_at INTEGER, created_at INTEGER, PRIMARY KEY(chat_id, code))`,
+    `CREATE TABLE IF NOT EXISTS perk_uses (chat_id TEXT, code TEXT, day TEXT, used INTEGER DEFAULT 0, PRIMARY KEY(chat_id, code, day))`,
+  ]) { try { await dbRun(env, q); } catch (e) {} }
+  perksEnsure.done = true;
+}
+
+async function hasPerk(env, chatId, code) {
+  await perksEnsure(env);
+  const r = await dbOne(env, `SELECT expires_at FROM perks WHERE chat_id=? AND code=?`, String(chatId), code);
+  return !!r && Number(r.expires_at) > now();
+}
+
+async function storeText(env, chatId) {
+  const row = await pointsRow(env, chatId);
+  const mine = [];
+  for (const p of PERKS) if (await hasPerk(env, chatId, p.code)) mine.push(p.code);
+  const lines = PERKS.map((p, i) => `${arNum(i + 1)}. <b>${p.name}</b> — ${arNum(p.cost)} نقطة\n   <i>${p.desc}</i>${mine.includes(p.code) ? " ✅ عندك" : ""}`);
+  return `<b>متجر النقاط</b>\nرصيدك: ${arNum(row.balance || 0)} نقطة\n\n${lines.join("\n")}\n\nتشتري بإيه؟ اكتب: <b>اشتري cap</b> (أو speed / king / voice)`;
+}
+
+async function buyPerk(env, chatId, raw) {
+  await perksEnsure(env);
+  const id = String(chatId);
+  const key = String(raw || "").trim().toLowerCase();
+  const byIndex = parseInt(fromArNum(key), 10);
+  const perk = PERKS.find((p) => p.code === key) || (Number.isFinite(byIndex) ? PERKS[byIndex - 1] : null);
+  if (!perk) return `مش لاقي العرض ده. المتاح: ${PERKS.map((p) => p.code).join(" / ")} — اكتب «المتجر» تشوف الأسعار.`;
+  const row = await pointsRow(env, id);
+  const bal = Number(row.balance) || 0;
+  if (bal < perk.cost) return `محتاج ${arNum(perk.cost)} نقطة وانت عندك ${arNum(bal)}. كمّل شغل 😄`;
+  if (await hasPerk(env, id, perk.code)) return `عندك العرض ده بالفعل ✅ — استنى لما يخلص.`;
+  await dbRun(env, `UPDATE points SET balance = balance - ? WHERE chat_id=?`, perk.cost, id);
+  await dbRun(env, `INSERT INTO points_log (chat_id, day, amount, reason, ts, by_who) VALUES (?,?,?,?,?,?)`, id, cairoDay(), -perk.cost, "buy:" + perk.code, now(), null);
+  await dbRun(env, `INSERT INTO perks (chat_id, code, expires_at, created_at) VALUES (?,?,?,?) ON CONFLICT(chat_id, code) DO UPDATE SET expires_at=excluded.expires_at`, id, perk.code, now() + perk.hours * 3600000, now());
+  const after = Number((await pointsRow(env, id))?.balance) || 0;
+  return `تم ✅ <b>${perk.name}</b>\nالرصيد: ${arNum(after)} نقطة`;
+}
+
+async function perkBadge(env, chatId) {
+  return (await hasPerk(env, chatId, "king")) ? " 👑" : "";
+}
 
 function cairoDay(ts = Date.now()) {
   try { return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ts)); }
@@ -1237,7 +1297,8 @@ async function addPoints(env, chatId, delta, reason, eventKey, opts = {}) {
   if (!d) return 0;
   if (d > 0 && !opts.force && id !== OWNER_ID) {
     const earned = (await dbOne(env, `SELECT COALESCE(SUM(amount),0) s FROM points_log WHERE chat_id=? AND day=? AND amount>0`, id, day))?.s || 0;
-    d = Math.min(d, Math.max(0, POINTS_DAY_CAP - earned));
+    const capNow = POINTS_DAY_CAP + ((await hasPerk(env, id, "cap")) ? 50 : 0);
+    d = Math.min(d, Math.max(0, capNow - earned));
     if (d <= 0) return 0;
   }
   await pointsRow(env, id);
@@ -1321,7 +1382,7 @@ async function pointsText(env, chatId, me) {
   const row = await pointsRow(env, id);
   const today = (await dbOne(env, `SELECT COALESCE(SUM(amount),0) s FROM points_log WHERE chat_id=? AND day=? AND amount>0`, id, cairoDay()))?.s || 0;
   const cap = id === OWNER_ID ? "بلا سقف (حساب المطوّر)" : `من ${arNum(POINTS_DAY_CAP)}`;
-  return `<b>نقاطك:</b> ${arNum(row.balance || 0)} نقطة\n<b>النهاردة:</b> ${arNum(today)} ${cap}\n<b>أيام متتالية:</b> ${arNum(row.streak || 0)}\n\n${await inviteText(env, id, me)}`;
+  return `<b>نقاطك:</b>${await perkBadge(env, id)} ${arNum(row.balance || 0)} نقطة\n<b>النهاردة:</b> ${arNum(today)} ${cap}\n<b>أيام متتالية:</b> ${arNum(row.streak || 0)}\n\n${await inviteText(env, id, me)}`;
 }
 
 async function topText(env) {
@@ -1334,7 +1395,7 @@ async function topText(env) {
   for (const r of rows) {
     const u = await dbOne(env, `SELECT username, first_name FROM users WHERE chat_id=?`, r.chat_id);
     const name = u?.username ? "@" + u.username : (u?.first_name || String(r.chat_id));
-    lines.push(`${arNum(i)}. ${esc(name)} — ${arNum(r.s)} نقطة`);
+    lines.push(`${arNum(i)}. ${esc(name)}${await perkBadge(env, r.chat_id)} — ${arNum(r.s)} نقطة`);
     i++;
   }
   return `<b>لوحة الصدارة — آخر ٧ أيام</b>\n${lines.join("\n")}`;
@@ -1398,7 +1459,7 @@ async function handleUpdate(env, upd) {
 
   // --- points + rate limit
   const isOwnerChat = String(chat.id) === OWNER_ID || String(from.id || "") === OWNER_ID;
-  if (!isOwnerChat) {
+  if (!isOwnerChat && !(await hasPerk(env, chat.id, "speed"))) {
     const rlCount = await rateHit(env, chat.id);
     if (rlCount > 60) {
       if (rlCount === 61) { try { await tgSend(env, chat.id, "هدّي شوية 🙂 استنى نص ساعة وابعتلي تاني."); } catch (e) {} }
@@ -1424,6 +1485,24 @@ async function handleUpdate(env, upd) {
       return;
     }
   }
+
+  if (isGroup && /(نوكسا|noxa)/i.test(text) && /(اسكت|بطل كلام|screenshot off|قفل|كفاية)/i.test(text)) {
+    await dbRun(env, `UPDATE users SET group_mode=0 WHERE chat_id=?`, String(chat.id));
+    await tgSend(env, chat.id, "تمام، هسكت هنا. لو عايزني تاني اكتب «نوكسا اتكلم».", {});
+    return;
+  }
+  if (isGroup && /(نوكسا|noxa)/i.test(text) && /(اتكلم|كلمني|شغل|فتح|يلا)/i.test(text)) {
+    await dbRun(env, `UPDATE users SET group_mode=1 WHERE chat_id=?`, String(chat.id));
+    await tgSend(env, chat.id, "رجعلي الصوت 🔊 اتكلموني في أي وقت.", {});
+    return;
+  }
+  if (isGroup) {
+    const g = await dbOne(env, `SELECT group_mode FROM users WHERE chat_id=?`, String(chat.id));
+    if (g && g.group_mode === 0) return;
+  }
+  if (/^(المتجر|متجر النقاط|store)$/i.test(text.trim())) { await tgSend(env, chat.id, await storeText(env, chat.id)); return; }
+  const buyMatch = text.trim().match(/^(?:اشتري|اشتريات|buy)\s+(.+)$/i);
+  if (buyMatch) { await tgSend(env, chat.id, await buyPerk(env, chat.id, buyMatch[1])); return; }
 
   // points commands (Arabic + slash)
   const ttrim = text.trim();
@@ -1673,7 +1752,25 @@ async function clearMemory(env, chatId) {
 /* ------------------------------------------------------------------- cron */
 async function cronTick(env) {
   const t = now();
+  const prevCron = parseInt((await getKv(env, "last_cron")) || "0", 10);
   try { await setKv(env, "last_cron", String(t)); } catch (e) {}
+  // owner alerts: downtime gap + repeated errors (max once per hour each)
+  try {
+    const owner = env.OWNER_ID || OWNER_ID;
+    const gapMin = prevCron ? Math.round((t - prevCron) / 60000) : 0;
+    const lastDown = parseInt((await getKv(env, "alert_down_at")) || "0", 10);
+    if (gapMin >= 10 && t - lastDown > 3600000) {
+      await setKv(env, "alert_down_at", String(t));
+      await tgSend(env, owner, `⚠️ البوت كان واقف حوالي ${arNum(gapMin)} دقيقة ورجع شغال دلوقتي.`);
+    }
+    const errs = (await dbOne(env, `SELECT count(*) c FROM errors WHERE ts>?`, t - 3600000))?.c || 0;
+    const lastErr = parseInt((await getKv(env, "alert_err_at")) || "0", 10);
+    if (errs >= 5 && t - lastErr > 3600000) {
+      await setKv(env, "alert_err_at", String(t));
+      const sample = (await dbOne(env, `SELECT kind, msg FROM errors WHERE ts>? ORDER BY id DESC LIMIT 1`, t - 3600000)) || {};
+      await tgSend(env, owner, `⚠️ فيه ${arNum(errs)} خطأ في آخر ساعة. آخر واحد: ${esc(String(sample.kind || ""))} — ${esc(String(sample.msg || "").slice(0, 120))}`);
+    }
+  } catch (e) { console.error("alert_fail", String(e).slice(0, 120)); }
   // due reminders
   const due = await db(env, `SELECT * FROM reminders WHERE done=0 AND due_at<=? ORDER BY due_at LIMIT 20`, t);
   for (const r of due.results) {
@@ -1796,8 +1893,9 @@ export default {
       const inv = await inviteText(env, c, me);
       const top = await topText(env);
       const refRows = (await db(env, `SELECT referred, referrer, at FROM referrals ORDER BY at DESC LIMIT 3`)).results || [];
+      const store = await storeText(env, c);
       const bubble = (side, t) => `<div class="row ${side}"><div class="b">${mdLite(t)}</div></div>`;
-      const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NOXA AI — معاينة</title><style>body{margin:0;background:#0e1621;font-family:system-ui,Tahoma,sans-serif;color:#e9eef6}.wrap{max-width:430px;margin:0 auto;padding:14px}.hdr{display:flex;gap:10px;align-items:center;padding:10px 4px 16px;border-bottom:1px solid #1d2a3a;margin-bottom:14px}.av{width:38px;height:38px;border-radius:50%;background:#2b5278;display:flex;align-items:center;justify-content:center;font-weight:700}.nm{font-weight:600}.sub{font-size:12px;color:#8fa6bf}.row{display:flex;margin:8px 0}.row.user{justify-content:flex-start}.row.bot{justify-content:flex-end}.b{max-width:82%;padding:9px 13px;border-radius:14px;font-size:14px;line-height:1.8;white-space:pre-wrap;word-break:break-word}.row.user .b{background:#182533;border-top-right-radius:4px}.row.bot .b{background:#2b5278;border-top-left-radius:4px}a{color:#8fc3ff}</style></head><body><div class="wrap"><div class="hdr"><div class="av">N</div><div><div class="nm">NOXA AI</div><div class="sub">@${esc(me || "NoxaAi48_Bot")}</div></div></div>${bubble("user", "نقاطي")}${bubble("bot", pts)}${bubble("user", "لينك الدعوة")}${bubble("bot", inv)}${bubble("user", "الصدارة")}${bubble("bot", top)}${bubble("bot", "دعوات مسجلة: " + arNum(refRows.length) + " — آخر واحدة: " + (refRows[0] ? arNum(refRows[0].referred) : "لا يوجد"))}</div></body></html>`;
+      const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NOXA AI — معاينة</title><style>body{margin:0;background:#0e1621;font-family:system-ui,Tahoma,sans-serif;color:#e9eef6}.wrap{max-width:430px;margin:0 auto;padding:14px}.hdr{display:flex;gap:10px;align-items:center;padding:10px 4px 16px;border-bottom:1px solid #1d2a3a;margin-bottom:14px}.av{width:38px;height:38px;border-radius:50%;background:#2b5278;display:flex;align-items:center;justify-content:center;font-weight:700}.nm{font-weight:600}.sub{font-size:12px;color:#8fa6bf}.row{display:flex;margin:8px 0}.row.user{justify-content:flex-start}.row.bot{justify-content:flex-end}.b{max-width:82%;padding:9px 13px;border-radius:14px;font-size:14px;line-height:1.8;white-space:pre-wrap;word-break:break-word}.row.user .b{background:#182533;border-top-right-radius:4px}.row.bot .b{background:#2b5278;border-top-left-radius:4px}a{color:#8fc3ff}</style></head><body><div class="wrap"><div class="hdr"><div class="av">N</div><div><div class="nm">NOXA AI</div><div class="sub">@${esc(me || "NoxaAi48_Bot")}</div></div></div>${bubble("user", "نقاطي")}${bubble("bot", pts)}${bubble("user", "لينك الدعوة")}${bubble("bot", inv)}${bubble("user", "الصدارة")}${bubble("bot", top)}${bubble("user", "المتجر")}${bubble("bot", store)}${bubble("bot", "دعوات مسجلة: " + arNum(refRows.length) + " — آخر واحدة: " + (refRows[0] ? arNum(refRows[0].referred) : "لا يوجد"))}</div></body></html>`;
       return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } });
     }
     if (path === "/dashboard" && url.searchParams.get("key") === env.ADMIN_KEY) {
@@ -1810,8 +1908,12 @@ export default {
       const escs = await many(`SELECT id, user_id, substr(text,1,90) t, status FROM escalations ORDER BY id DESC LIMIT 10`);
       const top = await many(`SELECT substr(content,1,60) t, count(*) c FROM messages WHERE role='user' GROUP BY substr(content,1,60) ORDER BY c DESC LIMIT 10`);
       const last = await many(`SELECT chat_id, first_name, last_seen FROM users ORDER BY last_seen DESC LIMIT 10`);
+      const growth = await many(`SELECT date(created_at/1000,'unixepoch') d, count(*) c FROM users GROUP BY d ORDER BY d DESC LIMIT 7`);
+      const topUsers = await many(`SELECT u.first_name, u.username, count(m.id) c FROM users u LEFT JOIN messages m ON m.chat_id=u.chat_id AND m.role='user' GROUP BY u.chat_id ORDER BY c DESC LIMIT 7`);
+      const errs = await many(`SELECT kind, substr(msg,1,70) m, ts FROM errors ORDER BY id DESC LIMIT 7`);
+      const errCount = (await one(`SELECT count(*) c FROM errors WHERE ts>?`, Date.now() - 86400000)).c || 0;
       const rows = (a) => a.map((r) => `<tr>${Object.values(r).map((v) => `<td>${esc(String(v == null ? "" : v))}</td>`).join("")}</tr>`).join("");
-      const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NOXA AI — لوحة التحكم</title><style>body{font-family:system-ui,Tahoma,sans-serif;background:#0b0f19;color:#e8ecf5;margin:0;padding:28px}main{max-width:900px;margin:auto}h1{font-size:22px}.cards{display:flex;gap:14px;flex-wrap:wrap;margin:18px 0}.card{background:#131a29;border:1px solid #24304a;border-radius:14px;padding:16px 20px;min-width:150px}.card b{display:block;font-size:26px;color:#7ee787}table{width:100%;border-collapse:collapse;background:#131a29;border:1px solid #24304a;border-radius:12px;margin-bottom:22px;font-size:14px}td,th{padding:8px 10px;border-bottom:1px solid #1d2740;text-align:right}h2{font-size:16px;color:#9fb0cc;margin:22px 0 8px}</style></head><body><main><h1>NOXA AI — لوحة التحكم</h1><div class="cards"><div class="card">مستخدمين<b>${arNum(users)}</b></div><div class="card">رسايل المستخدمين<b>${arNum(msgs)}</b></div><div class="card">إجمالي النقاط<b>${arNum(pts)}</b></div><div class="card">تصعيدات مفتوحة<b>${arNum(openEsc)}</b></div></div><h2>آخر الطلبات</h2><table>${rows(top)}</table><h2>آخر المستخدمين</h2><table>${rows(last)}</table><h2>التصعيدات</h2><table>${rows(escs)}</table></main></body></html>`;
+      const html = `<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NOXA AI — لوحة التحكم</title><style>body{font-family:system-ui,Tahoma,sans-serif;background:#0b0f19;color:#e8ecf5;margin:0;padding:28px}main{max-width:900px;margin:auto}h1{font-size:22px}.cards{display:flex;gap:14px;flex-wrap:wrap;margin:18px 0}.card{background:#131a29;border:1px solid #24304a;border-radius:14px;padding:16px 20px;min-width:150px}.card b{display:block;font-size:26px;color:#7ee787}table{width:100%;border-collapse:collapse;background:#131a29;border:1px solid #24304a;border-radius:12px;margin-bottom:22px;font-size:14px}td,th{padding:8px 10px;border-bottom:1px solid #1d2740;text-align:right}h2{font-size:16px;color:#9fb0cc;margin:22px 0 8px}</style></head><body><main><h1>NOXA AI — لوحة التحكم</h1><div class="cards"><div class="card">مستخدمين<b>${arNum(users)}</b></div><div class="card">رسايل المستخدمين<b>${arNum(msgs)}</b></div><div class="card">إجمالي النقاط<b>${arNum(pts)}</b></div><div class="card">تصعيدات مفتوحة<b>${arNum(openEsc)}</b></div></div><h2>آخر الطلبات</h2><table>${rows(top)}</table><h2>آخر المستخدمين</h2><table>${rows(last)}</table><h2>نمو يومي (مستخدمين جدد)</h2><table>${rows(growth)}</table><h2>أكتر المستخدمين نشاطًا</h2><table>${rows(topUsers)}</table><h2>أخطاء آخر ٢٤ ساعة: ${arNum(errCount)}</h2><table>${rows(errs)}</table><h2>التصعيدات</h2><table>${rows(escs)}</table></main></body></html>`;
       return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } });
     }
     if (path === "/admin/backup" && url.searchParams.get("key") === env.ADMIN_KEY) {
@@ -2025,6 +2127,12 @@ export default {
       return j({ ok: !!rr?.ok, emoji, react_error: rr?.description || null, message_id: mid, deleted: !!del?.ok });
     }
 
+    if (path === "/admin/exec" && url.searchParams.get("key") === env.ADMIN_KEY) {
+      const q = url.searchParams.get("sql") || "";
+      if (!/^\s*(delete|update|insert)/i.test(q)) return j({ error: "write only" }, 400);
+      try { const r = await dbRun(env, q); return j({ ok: true, changes: r?.meta?.changes }); } catch (e) { return j({ error: String(e).slice(0, 300) }, 400); }
+    }
+
     if (path === "/admin/db" && url.searchParams.get("key") === env.ADMIN_KEY) {
       const q = url.searchParams.get("sql") || "";
       if (!/^\s*(select|with)/i.test(q)) return j({ error: "select only" }, 400);
@@ -2086,6 +2194,7 @@ export default {
       ctx.waitUntil((async () => {
         try { await handleUpdate(env, upd); } catch (e) {
           console.error("handle_fail", String(e).slice(0, 300));
+          await logError(env, "handle", String(e).slice(0, 300));
           const chatId = upd?.message?.chat?.id || upd?.callback_query?.message?.chat?.id;
           if (chatId) {
             try { await tgSend(env, chatId, "حصلت مشكلة، بجرب تاني 🔄"); } catch (e2) {}
