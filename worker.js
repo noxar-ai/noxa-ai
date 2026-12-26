@@ -342,9 +342,12 @@ const SCHEMA = [
   `CREATE TABLE IF NOT EXISTS oauth (
      provider TEXT PRIMARY KEY, refresh_token TEXT, access_token TEXT, expires_at INTEGER, email TEXT, scope TEXT, updated_at INTEGER)`,
   `CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT)`,
+  `CREATE TABLE IF NOT EXISTS rl (id INTEGER PRIMARY KEY AUTOINCREMENT, chat_id TEXT, ts INTEGER)`,
+  `CREATE INDEX IF NOT EXISTS idx_rl ON rl(chat_id, ts)`,
   `ALTER TABLE messages ADD COLUMN answered INTEGER DEFAULT 1`,
   `CREATE TABLE IF NOT EXISTS assets (name TEXT PRIMARY KEY, mime TEXT, b64 TEXT)`,
   `ALTER TABLE users ADD COLUMN adult_ok INTEGER DEFAULT 0`,
+  `ALTER TABLE users ADD COLUMN phone TEXT`,
   `CREATE TABLE IF NOT EXISTS escalations (
      id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, text TEXT, kind TEXT,
      created_at INTEGER, status TEXT DEFAULT 'new', result TEXT, updated_at INTEGER, attempts INTEGER DEFAULT 0)`,
@@ -366,6 +369,15 @@ const P_SYS = (facts, summary, u) => `انتِ NOXA AI — مساعدة ذكية
 
 أسلوبك:
 - ردود قصيرة فيها ذكاء: جملة أو جملتين، وكل كلمة ليها لازمة. التفصيل بس لما يستاهل.
+
+نظام النقاط (لو اتسألتي عنه، دي القواعد الرسمية — متخترعيش غيرها):
+- تسجيل أول مرة: ٥٠ نقطة.
+- كل ١٠ رسايل من المستخدم = نقطة.
+- صورة أو ملف: +٣.
+- أول دخول في يوم جديد: +٥، وكل ٧ أيام متتالية: +٣٠ بونص.
+- دعوة: صاحب اللينك +٥٠ والجديد +١٠ (لينك الدعوة من أمر «دعوة» أو /invite).
+- سقف ١٠٠ نقطة في اليوم (بتوقيت القاهرة)، والرصيد الكلي مبيتصفّرش. حساب المطوّر بلا سقف.
+- «نقاطي» أو /points = الرصيد، «الصدارة» أو /top = ترتيب الأسبوع.
 - عامية مصرية دايمًا. مفيش فصحى ولا كلام رسمي ولا "يا فندم" ولا "حضرتك".
 - بتهزري في مكانها وبتفهمي قصد اللي قدامك: لو بيهزر هزّري، لو بيسأل جد جاوبي جد.
 - لو اللي قدامك زعلان أو محتاج مساعدة جدية: اقلبي رسمي وواضح فورًا — هدوء، خطوات عملية، من غير هزار.
@@ -1234,6 +1246,27 @@ async function addPoints(env, chatId, delta, reason, eventKey, opts = {}) {
   return d;
 }
 
+async function rateHit(env, chatId) {
+  const id = String(chatId);
+  try {
+    await dbRun(env, `INSERT INTO rl (chat_id, ts) VALUES (?,?)`, id, now());
+    const c = (await dbOne(env, `SELECT count(*) c FROM rl WHERE chat_id=? AND ts>=?`, id, now() - 3600000))?.c || 0;
+    if (Math.random() < 0.02) { try { await dbRun(env, `DELETE FROM rl WHERE ts < ?`, now() - 86400000); } catch (e) {} }
+    return c;
+  } catch (e) { console.error("rl_fail", String(e).slice(0, 100)); return 1; }
+}
+
+async function bumpRate(env, key) {
+  try {
+    const r = await dbOne(env, `INSERT INTO kv (k, v) VALUES (?, '1') ON CONFLICT(k) DO UPDATE SET v = CAST(CAST(v AS INTEGER) + 1 AS TEXT) RETURNING v`, key);
+    const n = parseInt(r?.v, 10);
+    if (Number.isFinite(n)) return n;
+  } catch (e) { console.error("rl_fail", String(e).slice(0, 100)); }
+  const c = parseInt((await getKv(env, key)) || "0", 10) + 1;
+  await setKv(env, key, String(c));
+  return c;
+}
+
 async function awardDaily(env, chatId) {
   const id = String(chatId);
   const day = cairoDay();
@@ -1366,13 +1399,11 @@ async function handleUpdate(env, upd) {
   // --- points + rate limit
   const isOwnerChat = String(chat.id) === OWNER_ID || String(from.id || "") === OWNER_ID;
   if (!isOwnerChat) {
-    const rlKey = "rl:" + chat.id + ":" + new Date().toISOString().slice(0, 13);
-    const rlCount = parseInt((await getKv(env, rlKey)) || "0", 10);
-    if (rlCount >= 60) {
-      if (rlCount === 60) { await setKv(env, rlKey, "61"); await tgSend(env, chat.id, "هدّي شوية 🙂 استنى نص ساعة وابعتلي تاني."); }
+    const rlCount = await rateHit(env, chat.id);
+    if (rlCount > 60) {
+      if (rlCount === 61) { try { await tgSend(env, chat.id, "هدّي شوية 🙂 استنى نص ساعة وابعتلي تاني."); } catch (e) {} }
       return;
     }
-    await setKv(env, rlKey, String(rlCount + 1));
   }
   try {
     await awardDaily(env, chat.id);
@@ -2077,6 +2108,11 @@ export default {
         return j({ hook, me: me?.result?.username, set: r.result });
       }
       return j({ hook, error: r }, 500);
+    }
+
+    if (path === "/google") {
+      if (!env.GOOGLE_CLIENT_ID) return txt("GOOGLE_CLIENT_ID مش متظبط.", 400);
+      return Response.redirect(oauthStartUrl(env, url.origin), 302);
     }
 
     if (path === "/oauth/google/start" && [env.ADMIN_KEY, env.WEBHOOK_SECRET].includes(url.searchParams.get("key"))) {
