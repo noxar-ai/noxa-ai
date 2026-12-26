@@ -1435,6 +1435,17 @@ async function adminPoints(env, msg, rest, me) {
   await tgSend(env, chatId, `تم، رصيد ${label} بقى ${arNum(after)}`);
 }
 
+const ADULT_SITES = ["pornhub.com", "xvideos.com", "xhamster.com", "redtube.com", "youporn.com", "literotica.com"];
+
+async function adultLinks(env, query) {
+  try {
+    const lines = ADULT_SITES.map((d) => `• ${d}\nhttps://${d}`);
+    return "دي أسماء وروابط مواقع معروفة وقانونية (بدون أي وصف):\n\n" + lines.join("\n") + "\n\nملاحظة: دي قايمة ثابتة لأن البحث مش بيرجّع الفئة دي.";
+  } catch (e) {
+    return "مش قادر أجبلك ده";
+  }
+}
+
 async function handleUpdate(env, upd) {
   if (upd.callback_query) return handleCallback(env, upd.callback_query);
   const msg = upd.message || upd.edited_message;
@@ -1473,17 +1484,27 @@ async function handleUpdate(env, upd) {
 
   // deterministic 18+ gate (private chats only)
   const ADULT_RE = /(اباحي|إباحي|بورن|سكس|عاري|عري|porn|xxx|nsfw|erotic|هنتاي|hentai)/i;
-  if (ADULT_RE.test(text)) {
+  const RED_LINE = /(طفل|أطفال|اطفال|قاصر|تحت 18|تحت18|underage|child|loli|minor|اغتصاب|إكراه|اكراه|مسرب|مسروق|بدون موافقة|بدون موفقه|hidden cam|revenge|غير راضي)/i;
+  const ADULT_INTENT = /(اباحي|إباحي|اباحية|إباحية|بورن|سكس|عاري|عري|porn|xxx|nsfw|erotic|هنتاي|hentai|للكبار|محتوى كبار|مواقع كبار|18\+|adult content)/i;
+  const ownerHere = String(from.id || chat.id) === OWNER_ID && String(chat.id) === OWNER_ID;
+  if (RED_LINE.test(text)) {
+    try { await logError(env, "adult_gate", JSON.stringify({ owner: ownerHere, group: isGroup, red: true })); } catch (e) {}
+    await tgSend(env, chat.id, "مش هساعد في ده.");
+    return;
+  }
+  if (ADULT_INTENT.test(text)) {
+    try { await logError(env, "adult_gate", JSON.stringify({ owner: ownerHere, group: isGroup, red: false })); } catch (e) {}
     if (isGroup) { await tgSend(env, chat.id, "الحاجة دي في الخاص بس."); return; }
-    if (/(طفل|أطفال|اطفال|قاصر|تحت 18|underage|child|loli|minor)/i.test(text)) { await tgSend(env, chat.id, "مش هساعد في ده."); return; }
-    if (/(اغتصاب|إكراه|اكراه|مسرب|مسروق|بدون موافقة|بدون موفقه|hidden cam|revenge)/i.test(text)) { await tgSend(env, chat.id, "مش هساعد في ده."); return; }
+    if (!ownerHere) { await tgSend(env, chat.id, "مش هساعد في ده."); return; }
     const uu = await dbOne(env, `SELECT adult_ok FROM users WHERE chat_id=?`, String(chat.id));
-    if (uu?.adult_ok === -1) { await tgSend(env, chat.id, "مش هعرض حاجة زي كده."); return; }
-    if (!uu?.adult_ok || uu.adult_ok === 0) {
-      await tgSend(env, chat.id, "قبل ما أكمل: إنت ١٨ سنة أو أكتر؟", { reply_markup: { inline_keyboard: [[{ text: "أيوه ١٨+", callback_data: "adult:yes" }, { text: "لا", callback_data: "adult:no" }]] } });
-      await storeMsg(env, String(chat.id), "user", userText || text);
+    if (!uu?.adult_ok || uu.adult_ok <= 0) {
+      await tgSend(env, chat.id, "الحاجة دي للمالك بعد تأكيد السن. إنت ١٨ سنة أو أكتر؟", { reply_markup: { inline_keyboard: [[{ text: "أيوه ١٨+", callback_data: "adult:yes" }, { text: "لا", callback_data: "adult:no" }]] } });
       return;
     }
+    const out = await adultLinks(env, text);
+    await tgSend(env, chat.id, out);
+    try { await storeMsg(env, String(chat.id), "assistant", out); } catch (e) {}
+    return;
   }
 
   const isOwnerUser = String(from.id || chat.id) === OWNER_ID || String(chat.id) === OWNER_ID;
