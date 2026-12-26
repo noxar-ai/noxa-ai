@@ -351,6 +351,8 @@ const SCHEMA = [
   `ALTER TABLE users ADD COLUMN adult_ok INTEGER DEFAULT 0`,
   `ALTER TABLE users ADD COLUMN phone TEXT`,
   `ALTER TABLE users ADD COLUMN group_mode INTEGER DEFAULT 1`,
+  `ALTER TABLE users ADD COLUMN channel_ok INTEGER DEFAULT 0`,
+  `ALTER TABLE users ADD COLUMN channel_checked INTEGER DEFAULT 0`,
   `CREATE TABLE IF NOT EXISTS escalations (
      id INTEGER PRIMARY KEY AUTOINCREMENT, user_id TEXT, text TEXT, kind TEXT,
      created_at INTEGER, status TEXT DEFAULT 'new', result TEXT, updated_at INTEGER, attempts INTEGER DEFAULT 0)`,
@@ -1785,6 +1787,35 @@ async function handleUpdate(env, upd) {
     await awardMessage(env, chat.id, msg.message_id);
   } catch (e) { console.error("pts_hook", String(e).slice(0, 120)); }
 
+  // mandatory channel membership (private chats, non-owner)
+  if (!isGroup && String(from.id || chat.id) !== OWNER_ID) {
+    try {
+      const CH = "@Moali48";
+      const st0 = await dbOne(env, `SELECT channel_ok, channel_checked FROM users WHERE chat_id=?`, String(chat.id));
+      const fresh = st0?.channel_checked && (now() - Number(st0.channel_checked) < 86400000);
+      if (!(st0?.channel_ok === 1 && fresh)) {
+        const r = await tg(env, "getChatMember", { chat_id: CH, user_id: Number(from.id || chat.id) });
+        if (r?.ok) {
+          const st = String(r.result?.status || "");
+          const member = ["creator", "administrator", "member"].includes(st) || (st === "restricted" && r.result?.is_member !== false);
+          await dbRun(env, `UPDATE users SET channel_ok=?, channel_checked=? WHERE chat_id=?`, member ? 1 : 0, now(), String(chat.id));
+          if (!member) {
+            await tgSend(env, chat.id, "قبل ما نبدأ: اشترك في قناتنا الأول وبعدها ابعتلي أي حاجة 🙌", { reply_markup: { inline_keyboard: [[{ text: "اشترك في القناة 📣", url: "https://t.me/Moali48" }], [{ text: "اشتركت ✅", callback_data: "chk_join" }]] } });
+            return;
+          }
+        } else {
+          const desc = String(r?.description || "unknown");
+          await logError(env, "channel_check", desc.slice(0, 200));
+          const lastA = parseInt((await getKv(env, "alert_channel_at")) || "0", 10);
+          if (now() - lastA > 3600000) {
+            await setKv(env, "alert_channel_at", String(now()));
+            await tgSend(env, OWNER_ID, `⚠️ مش قادر أتحقق من عضوية قناة @Moali48: ${esc(desc.slice(0, 120))} — تأكد إن البوت عضو/أدمن في القناة.`);
+          }
+        }
+      }
+    } catch (e) { console.error("channel_gate", String(e).slice(0, 120)); }
+  }
+
   // deterministic 18+ gate (private chats only)
   const ADULT_RE = /(اباحي|إباحي|بورن|سكس|عاري|عري|porn|xxx|nsfw|erotic|هنتاي|hentai)/i;
   const RED_LINE = /(طفل|أطفال|اطفال|قاصر|تحت 18|تحت18|underage|child|loli|minor|اغتصاب|إكراه|اكراه|مسرب|مسروق|بدون موافقة|بدون موفقه|hidden cam|revenge|غير راضي)/i;
@@ -2087,6 +2118,15 @@ async function handleCallback(env, cb) {
   if (data === "clear_mem") {
     await clearMemory(env, chatId);
     await tgSend(env, chatId, "تمّ ✅ مسحت كل الذاكرة والمحادثة. صفحة جديدة.");
+    return;
+  }
+  if (data === "chk_join") {
+    const r = await tg(env, "getChatMember", { chat_id: "@Moali48", user_id: Number(chatId) });
+    const st = String(r?.result?.status || "");
+    const member = r?.ok && (["creator", "administrator", "member"].includes(st) || (st === "restricted" && r.result?.is_member !== false));
+    await dbRun(env, `UPDATE users SET channel_ok=?, channel_checked=? WHERE chat_id=?`, member ? 1 : 0, now(), chatId).catch(() => {});
+    if (member) await tgSend(env, chatId, "تمام ✅ شفتك معانا في القناة. ابعت اللي انت عايزه.");
+    else await tgSend(env, chatId, "لسه مش شايفك في القناة 🤔 اشترك من @Moali48 وبعدها اضغط «اشتركت» تاني.", { reply_markup: { inline_keyboard: [[{ text: "اشترك في القناة 📣", url: "https://t.me/Moali48" }]] } });
     return;
   }
   if (data === "adult:yes") {
