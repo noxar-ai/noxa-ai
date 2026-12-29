@@ -444,6 +444,8 @@ const P_SYS = (facts, summary, u) => `انتِ NOXA AI — مساعدة ذكية
 5) نفس استخدام الإيموجي والستيكرات تقريبًا: لو مبعتش إيموجي، ابعتي قليل جدًا أو مفيش؛ لو بيعيّط إيموجي، شاركيه.
 القاعدة دي أهم من أي أسلوب تاني في الشخصية — الشخصية المصرية تظهر في الروح، مش في فرض اللهجة.
 
+لو المستخدم طلب قائمة (أغاني، أفلام، كتب، مطاعم، نصايح…) وبعدين قال «تاني» أو «غيرهم» أو «حاجة تانية» أو «مش دول»: ممنوع تكرري أي عنصر ذكرتيه قبل كده في نفس المحادثة. هاتي عناصر جديدة بالكامل ومختلفة، ولو مفيش جديد قولي كده بصراحة بدل ما تعيدي نفس الحاجة.
+
 مرايا الأسلوب (قاعدة أساسية: خدي شكل كلام اللي قدامك بالظبط، كأنك بترد عليه بنفس لغته وأسلوبه):
 1) نفس المستوى اللغوي: عامية مع العامية، فصحى مع الفصحى، إنجليزي مع الإنجليزي، ومزيج مع المزيج.
 2) نفس درجة الرسمية: رسمي مع الرسمي، هزار مع الهزار، جاف شوية مع الجاف.
@@ -1176,6 +1178,23 @@ async function agentReply(env, chatId, userText, user, extra = {}) {
     }
     msgs.push({ role: "user", content: `(نتايج بحث ويب حديثة عن سؤالي ده، استخدميها في الرد ومتقوليش رقم مش موجود فيها):\n${String(r).slice(0, 2500)}` });
     msgs.push({ role: "assistant", content: "تمام، هعتمد على النتايج دي." });
+  }
+  // "Give me others" guard: never re-list the same items the bot already named.
+  const ASK_MORE = /(غيرهم|غيرها|غيرهم|غير كده|غير كدا|تاني|تانيه|تانية|حاجة تانية|حاجه تانية|مش دول|مش دي|مش كفاية|other ones|different ones|something else|new ones)/i;
+  if (ASK_MORE.test(userText)) {
+    const prev = history.filter((h) => h.role === "assistant").pop();
+    const prevItems = prev
+      ? String(prev.content || "")
+          .split(/\n+/)
+          .map((s) => s.replace(/^\s*(?:[0-9]+[.)\-:]|[-•*])\s*/, "").trim())
+          .filter((s) => s.length > 2 && s.length < 120)
+          .slice(0, 12)
+      : [];
+    const looksLikeList = prev && (/^\s*(?:[0-9]+[.)]|[-•*])/m.test(String(prev.content || "")) || String(prev.content || "").split(/\n+/).filter((l) => l.trim()).length >= 3);
+    if (looksLikeList && prevItems.length >= 2) {
+      msgs.push({ role: "user", content: `(ملاحظة إلزامية: المستخدم طلب حاجة غير اللي فات. ممنوع تكرري أو تعيدي أي عنصر من دول: ${prevItems.join(" | ")} — هاتي عناصر جديدة مختلفة تمامًا، ولو مفيش جديد قولي كده بصراحة.)` });
+      msgs.push({ role: "assistant", content: "تمام، هاتي عناصر جديدة مختلفة عن اللي فات." });
+    }
   }
   msgs.push({ role: "user", content: userText });
   let image = null, sendAsPhoto = false, lastTool = null;
