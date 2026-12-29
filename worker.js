@@ -1224,6 +1224,10 @@ async function agentReply(env, chatId, userText, user, extra = {}) {
       await escalateSearch(env, chatId, userText);
       return { reply: "بدور على ده وأرجعلك بأول نتيجة ألاقيها 🔎", image: null, trace, handled: true };
     }
+    // Safety net: never show raw tool-call JSON to the user.
+    if (String(text).trim().startsWith("{") && /"(type|tool|name|function)"\s*:/.test(String(text)) && String(text).length < 600) {
+      return { reply: "معلش، حصلت لخبطة عندي في الخطوة دي 🙈 ابعتلي تاني وأنا أعملك المطلوب.", image: null, trace };
+    }
     return { reply: text, image: sendAsPhoto ? image : null, trace };
   }
   const last = msgs.filter((m) => m.role === "assistant").pop();
@@ -1232,10 +1236,18 @@ async function agentReply(env, chatId, userText, user, extra = {}) {
 
 function parseToolCall(text) {
   const t = String(text).trim();
+  const normalize = (o) => {
+    if (!o || typeof o !== "object") return null;
+    const name = o.tool || o.name || o.function || (o.function && o.function.name);
+    if (typeof name !== "string" || !KNOWN_TOOLS.includes(name)) return null;
+    let args = o.args || o.parameters || o.arguments || o.input || {};
+    if (typeof args === "string") { try { args = JSON.parse(args); } catch (e) { args = {}; } }
+    if (!args || typeof args !== "object") args = {};
+    return { tool: name, args };
+  };
   const tryParse = (str) => {
     try {
-      const o = JSON.parse(str);
-      if (o && typeof o.tool === "string" && KNOWN_TOOLS.includes(o.tool)) return o;
+      return normalize(JSON.parse(str));
     } catch (e) {}
     return null;
   };
